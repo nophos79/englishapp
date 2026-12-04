@@ -3,6 +3,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { FamilyAuthPage } from './features/auth/FamilyAuthPage';
 import { OnboardingWizard } from './features/auth/OnboardingWizard';
 import { ParentPinGate } from './features/auth/ParentPinGate';
+import { PasswordRecoveryPage } from './features/auth/PasswordRecoveryPage';
 import { ReferenceBanksPage } from './features/banks/ReferenceBanksPage';
 import { ParentDashboardPage } from './features/parent/ParentDashboardPage';
 import { ExamRunnerPage } from './features/practice/ExamRunnerPage';
@@ -12,7 +13,7 @@ import { StudentRewardsPage } from './features/student/StudentRewardsPage';
 import { StudentRoadmapPage } from './features/student/StudentRoadmapPage';
 
 function AppRoutes() {
-  const { loading, user, localMode, hasPin, students, parentUnlocked } = useApp();
+  const { loading, user, localMode, hasPin, students, parentUnlocked, passwordRecovery } = useApp();
 
   if (loading) {
     return (
@@ -20,6 +21,10 @@ function AppRoutes() {
         Cargando EnglishApp...
       </div>
     );
+  }
+
+  if (!localMode && passwordRecovery && user) {
+    return <PasswordRecoveryPage />;
   }
 
   // If Supabase is configured and parent hasn't signed in yet

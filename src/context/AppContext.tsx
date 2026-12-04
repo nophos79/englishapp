@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import type { StudentProfile } from '../domain/types';
 import { familyRepository } from '../services/familyRepository';
 import { listActiveExamSessions } from '../services/localDb';
+import { isRecoveryHash } from '../services/authHelpers';
 import { isSupabaseConfigured, supabase } from '../services/supabaseClient';
 
 interface AppContextValue {
@@ -13,12 +14,14 @@ interface AppContextValue {
   students: StudentProfile[];
   activeStudent: StudentProfile | null;
   parentUnlocked: boolean;
+  passwordRecovery: boolean;
   isOnline: boolean;
   pendingSyncCount: number;
   activeExamId: string | null;
   selectStudent: (student: StudentProfile | null) => void;
   unlockParent: () => void;
   lockParent: () => void;
+  clearPasswordRecovery: () => void;
   refreshAll: () => Promise<void>;
   signOutFamily: () => Promise<void>;
   setActiveExamId: (examId: string | null) => void;
@@ -33,6 +36,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [activeStudent, setActiveStudent] = useState<StudentProfile | null>(null);
   const [parentUnlocked, setParentUnlocked] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState<boolean>(
+    () => typeof window !== 'undefined' && isRecoveryHash(window.location.hash),
+  );
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator === 'undefined' ? true : navigator.onLine,
   );
@@ -65,6 +71,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
+    let unsubscribe: (() => void) | undefined;
+    if (isSupabaseConfigured && supabase) {
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        setUser(session?.user ?? null);
+        if (event === 'PASSWORD_RECOVERY') {
+          setPasswordRecovery(true);
+        }
+        if (session?.user) {
+          void refreshAll();
+        } else {
+          setPasswordRecovery(false);
+          setStudents([]);
+          setActiveStudent(null);
+          setParentUnlocked(false);
+          setHasPin(false);
+        }
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+    }
+
     async function boot() {
       if (isSupabaseConfigured && supabase) {
         const { data } = await supabase.auth.getSession();
@@ -82,22 +108,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     void boot();
-
-    let unsubscribe: (() => void) | undefined;
-    if (isSupabaseConfigured && supabase) {
-      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          void refreshAll();
-        } else {
-          setStudents([]);
-          setActiveStudent(null);
-          setParentUnlocked(false);
-          setHasPin(false);
-        }
-      });
-      unsubscribe = () => data.subscription.unsubscribe();
-    }
 
     const handleOnline = () => {
       setIsOnline(true);
@@ -120,9 +130,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
     }
+    setPasswordRecovery(false);
     setParentUnlocked(false);
     setActiveStudent(null);
   };
+
+  const clearPasswordRecovery = useCallback(() => {
+    setPasswordRecovery(false);
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.hash.includes('type=recovery') ||
+        window.location.hash.includes('access_token='))
+    ) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`);
+    }
+  }, []);
 
   const selectStudent = useCallback((student: StudentProfile | null) => {
     setActiveStudent(student);
@@ -142,12 +164,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         students,
         activeStudent,
         parentUnlocked,
+        passwordRecovery,
         isOnline,
         pendingSyncCount,
         activeExamId,
         selectStudent,
         unlockParent,
         lockParent,
+        clearPasswordRecovery,
         refreshAll,
         signOutFamily,
         setActiveExamId,

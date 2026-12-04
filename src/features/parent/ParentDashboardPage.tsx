@@ -7,10 +7,13 @@ import {
   ClipboardList,
   Gift,
   History,
+  KeyRound,
   Lock,
   LogOut,
+  Mail,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   Users,
   XCircle,
@@ -40,9 +43,11 @@ import type {
   FamilyRewardMetric,
   SkillFocus,
 } from '../../domain/types';
+import { formatAuthError, getAuthRedirectUrl } from '../../services/authHelpers';
 import { familyRepository } from '../../services/familyRepository';
+import { supabase } from '../../services/supabaseClient';
 
-type ParentTab = 'students' | 'units' | 'exams' | 'rewards' | 'history';
+type ParentTab = 'students' | 'units' | 'exams' | 'rewards' | 'history' | 'account';
 
 const REWARD_PRESETS = [
   'Elegir la película del viernes',
@@ -52,7 +57,7 @@ const REWARD_PRESETS = [
 ] as const;
 
 export function ParentDashboardPage() {
-  const { students, refreshAll, signOutFamily, localMode } = useApp();
+  const { students, refreshAll, signOutFamily, localMode, user } = useApp();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<ParentTab>('units');
@@ -82,6 +87,20 @@ export function ParentDashboardPage() {
   const [rewardTarget, setRewardTarget] = useState(
     FAMILY_REWARD_METRICS.distinct_activities.defaultTarget,
   );
+
+  // Account security forms (password + parental PIN)
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [sendingPasswordEmail, setSendingPasswordEmail] = useState(false);
+
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmNewPin, setConfirmNewPin] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinSaving, setPinSaving] = useState(false);
 
   const selectedStudent = useMemo(
     () => students.find((s) => s.id === selectedStudentId) ?? students[0] ?? null,
@@ -299,6 +318,98 @@ export function ParentDashboardPage() {
     );
   };
 
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!supabase || !user?.email) return;
+    setPasswordError(null);
+
+    if (newPassword.length < 6) {
+      setPasswordError('La nueva contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordError('Las contraseñas nuevas no coinciden.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError('La nueva contraseña debe ser distinta a la actual.');
+      return;
+    }
+
+    setPasswordSaving(true);
+    try {
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword,
+      });
+      if (verifyErr) {
+        setPasswordError('La contraseña actual no es correcta.');
+        return;
+      }
+
+      const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateErr) throw updateErr;
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      showToast('Contraseña de la cuenta familiar actualizada correctamente.');
+    } catch (err) {
+      setPasswordError(formatAuthError(err, 'No se pudo actualizar la contraseña.'));
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
+  const handleSendResetFromDashboard = async () => {
+    if (!supabase || !user?.email) return;
+    setPasswordError(null);
+    setSendingPasswordEmail(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+        redirectTo: getAuthRedirectUrl(),
+      });
+      if (error) throw error;
+      showToast(`Enlace de recuperación enviado a ${user.email}. Revisa tu correo.`);
+    } catch (err) {
+      setPasswordError(formatAuthError(err, 'No se pudo enviar el enlace de recuperación.'));
+    } finally {
+      setSendingPasswordEmail(false);
+    }
+  };
+
+  const handleChangePin = async (e: FormEvent) => {
+    e.preventDefault();
+    setPinError(null);
+
+    if (!/^[0-9]{4,6}$/.test(newPin)) {
+      setPinError('El nuevo PIN debe tener entre 4 y 6 dígitos.');
+      return;
+    }
+    if (newPin !== confirmNewPin) {
+      setPinError('Los PIN nuevos no coinciden.');
+      return;
+    }
+
+    setPinSaving(true);
+    try {
+      const valid = await familyRepository.verifyParentPin(currentPin);
+      if (!valid) {
+        setPinError('El PIN actual no es correcto.');
+        return;
+      }
+      await familyRepository.setParentPin(newPin);
+      setCurrentPin('');
+      setNewPin('');
+      setConfirmNewPin('');
+      showToast('PIN parental actualizado correctamente.');
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : 'No se pudo actualizar el PIN.');
+    } finally {
+      setPinSaving(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-100 pb-12">
       <header className="border-b border-slate-200 bg-white">
@@ -372,13 +483,14 @@ export function ParentDashboardPage() {
         )}
 
         {/* Navigation Tabs */}
-        <nav className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <nav className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {[
             { id: 'units', label: 'Ritmo escolar (SA)', icon: BookCheck },
             { id: 'exams', label: 'Crear Exámenes', icon: ClipboardList },
             { id: 'rewards', label: 'Premios', icon: Gift },
             { id: 'history', label: 'Historial y Notas', icon: History },
             { id: 'students', label: 'Alumnos', icon: Users },
+            { id: 'account', label: 'Cuenta', icon: KeyRound },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -1121,6 +1233,210 @@ export function ParentDashboardPage() {
                 </button>
               </div>
             </form>
+          </section>
+        )}
+
+        {tab === 'account' && (
+          <section className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">Seguridad de la cuenta familiar</h2>
+                  <p className="text-sm text-slate-600">
+                    {!localMode && user?.email
+                      ? `Cuenta conectada: ${user.email}`
+                      : 'Modo local (sin cuenta en la nube): solo usa PIN parental en este dispositivo.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              {!localMode && user?.email ? (
+                <form
+                  onSubmit={handleChangePassword}
+                  className="rounded-3xl border border-slate-200 bg-white p-5"
+                >
+                  <h3 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                    <KeyRound className="h-5 w-5 text-blue-700" /> Cambiar contraseña de la cuenta
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Actualiza la contraseña con la que inicias sesión en nuevos dispositivos.
+                  </p>
+
+                  <div className="mt-4 space-y-3">
+                    <div>
+                      <label htmlFor="parent-current-pwd" className="mb-1 block text-xs font-bold text-slate-700">
+                        Contraseña actual
+                      </label>
+                      <input
+                        id="parent-current-pwd"
+                        type="password"
+                        required
+                        autoComplete="current-password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Tu contraseña actual"
+                        className="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="parent-new-pwd" className="mb-1 block text-xs font-bold text-slate-700">
+                        Nueva contraseña
+                      </label>
+                      <input
+                        id="parent-new-pwd"
+                        type="password"
+                        required
+                        minLength={6}
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Mínimo 6 caracteres"
+                        className="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="parent-confirm-pwd" className="mb-1 block text-xs font-bold text-slate-700">
+                        Repetir nueva contraseña
+                      </label>
+                      <input
+                        id="parent-confirm-pwd"
+                        type="password"
+                        required
+                        minLength={6}
+                        autoComplete="new-password"
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        placeholder="Vuelve a escribir la nueva contraseña"
+                        className="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+
+                    {passwordError && (
+                      <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                        {passwordError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={passwordSaving}
+                      className="touch-target w-full rounded-2xl bg-blue-700 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+                    >
+                      {passwordSaving ? 'Guardando...' : 'Guardar nueva contraseña'}
+                    </button>
+                  </div>
+
+                  <div className="mt-5 border-t border-slate-200 pt-4">
+                    <p className="text-xs font-semibold text-slate-600">
+                      ¿No recuerdas tu contraseña actual?
+                    </p>
+                    <button
+                      type="button"
+                      disabled={sendingPasswordEmail}
+                      onClick={handleSendResetFromDashboard}
+                      className="touch-target mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      <Mail className="h-4 w-4 text-blue-700" />
+                      {sendingPasswordEmail
+                        ? 'Enviando enlace...'
+                        : `Enviar enlace de recuperación a ${user.email}`}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="rounded-3xl border border-slate-200 bg-white p-5">
+                  <h3 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                    <KeyRound className="h-5 w-5 text-slate-500" /> Contraseña de la cuenta
+                  </h3>
+                  <p className="mt-2 text-sm text-slate-600">
+                    Actualmente estás usando el modo local sin cuenta en la nube, por lo que no hay email ni contraseña asociados.
+                  </p>
+                </div>
+              )}
+
+              <form onSubmit={handleChangePin} className="rounded-3xl border border-slate-200 bg-white p-5">
+                <h3 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                  <Lock className="h-5 w-5 text-blue-700" /> Cambiar PIN parental
+                </h3>
+                <p className="mt-1 text-xs text-slate-600">
+                  El PIN protege la entrada a esta Zona Padres y el borrado o reinicio de alumnos.
+                </p>
+
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <label htmlFor="parent-current-pin" className="mb-1 block text-xs font-bold text-slate-700">
+                      PIN actual
+                    </label>
+                    <input
+                      id="parent-current-pin"
+                      type="password"
+                      inputMode="numeric"
+                      required
+                      pattern="[0-9]{4,6}"
+                      value={currentPin}
+                      onChange={(e) => setCurrentPin(e.target.value)}
+                      placeholder="4 a 6 dígitos"
+                      className="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="parent-new-pin" className="mb-1 block text-xs font-bold text-slate-700">
+                      Nuevo PIN (4 a 6 dígitos)
+                    </label>
+                    <input
+                      id="parent-new-pin"
+                      type="password"
+                      inputMode="numeric"
+                      required
+                      pattern="[0-9]{4,6}"
+                      value={newPin}
+                      onChange={(e) => setNewPin(e.target.value)}
+                      placeholder="Nuevo PIN numérico"
+                      className="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="parent-confirm-pin" className="mb-1 block text-xs font-bold text-slate-700">
+                      Repetir nuevo PIN
+                    </label>
+                    <input
+                      id="parent-confirm-pin"
+                      type="password"
+                      inputMode="numeric"
+                      required
+                      pattern="[0-9]{4,6}"
+                      value={confirmNewPin}
+                      onChange={(e) => setConfirmNewPin(e.target.value)}
+                      placeholder="Repite el nuevo PIN"
+                      className="touch-target w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  {pinError && (
+                    <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                      {pinError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={pinSaving}
+                    className="touch-target w-full rounded-2xl bg-slate-800 py-2.5 text-sm font-bold text-white hover:bg-slate-900 disabled:opacity-50"
+                  >
+                    {pinSaving ? 'Actualizando PIN...' : 'Guardar nuevo PIN'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </section>
         )}
       </main>
