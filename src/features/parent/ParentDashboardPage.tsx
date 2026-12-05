@@ -324,6 +324,19 @@ export function ParentDashboardPage() {
     );
   };
 
+  const toggleExamTerm = (termUnitIds: string[]) => {
+    setSelectedExamUnits((prev) => {
+      const allSelected =
+        termUnitIds.length > 0 && termUnitIds.every((id) => prev.includes(id));
+      if (allSelected) {
+        return prev.filter((id) => !termUnitIds.includes(id));
+      }
+      const next = new Set(prev);
+      for (const id of termUnitIds) next.add(id);
+      return [...next];
+    });
+  };
+
   const handleGenerateExam = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedStudent || selectedExamUnits.length === 0) return;
@@ -717,49 +730,103 @@ export function ParentDashboardPage() {
                 </div>
 
                 <div>
-                  <span className="mb-2 block text-sm font-semibold text-slate-700">
-                    Unidades y bancos incluidos ({selectedExamUnits.length} seleccionados)
-                  </span>
-                  <div className="max-h-64 space-y-1.5 overflow-y-auto rounded-2xl border border-slate-200 p-2.5">
-                    {courseUnits.map((u) => (
-                      <label
-                        key={u.id}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-slate-50"
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-slate-700">
+                      Unidades y bancos incluidos ({selectedExamUnits.length} seleccionados)
+                    </span>
+                    {selectedExamUnits.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedExamUnits([])}
+                        className="text-xs font-bold text-slate-500 underline hover:text-slate-700"
                       >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-96 space-y-4 overflow-y-auto rounded-2xl border border-slate-200 p-3">
+                    {getCourse(managingCourseId).terms.map((term) => {
+                      const termUnitIds = term.units.map((u) => u.id);
+                      const allTermSelected =
+                        termUnitIds.length > 0 &&
+                        termUnitIds.every((id) => selectedExamUnits.includes(id));
+                      return (
+                        <div key={term.id} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
+                            <h3 className="text-xs font-extrabold uppercase tracking-wider text-blue-800">
+                              {term.number}º Trimestre · {term.label}
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => toggleExamTerm(termUnitIds)}
+                              className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50"
+                            >
+                              {allTermSelected ? 'Quitar todo' : 'Todo el trimestre'}
+                            </button>
+                          </div>
+                          {term.units.map((u) => {
+                            const isEnabled = Boolean(unitAccess[u.id]);
+                            return (
+                              <label
+                                key={u.id}
+                                className="flex cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 hover:bg-slate-50"
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedExamUnits.includes(u.id)}
+                                    onChange={() => toggleExamUnit(u.id)}
+                                    className="h-5 w-5 shrink-0 rounded border-slate-300 text-blue-700"
+                                  />
+                                  <span className="text-sm font-medium text-slate-800">
+                                    <span className="mr-1.5 text-xs font-bold text-slate-500">
+                                      #{u.schoolOrder}
+                                    </span>
+                                    <strong>{u.code}:</strong> {u.title}{' '}
+                                    <span className="text-xs text-slate-500">
+                                      ({u.exercises.length} ej.)
+                                    </span>
+                                  </span>
+                                </div>
+                                {isEnabled && (
+                                  <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                    Activa
+                                  </span>
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+
+                    <div className="space-y-1 border-t border-slate-200 pt-3">
+                      <h3 className="pb-1 text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                        Bancos de recursos
+                      </h3>
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-slate-50">
                         <input
                           type="checkbox"
-                          checked={selectedExamUnits.includes(u.id)}
-                          onChange={() => toggleExamUnit(u.id)}
-                          className="h-5 w-5 rounded border-slate-300 text-blue-700"
+                          checked={selectedExamUnits.includes('bank-irregular-verbs')}
+                          onChange={() => toggleExamUnit('bank-irregular-verbs')}
+                          className="h-5 w-5 shrink-0 rounded border-slate-300 text-blue-700"
                         />
                         <span className="text-sm font-medium text-slate-800">
-                          <strong>{u.code}:</strong> {u.title}{' '}
-                          <span className="text-xs text-slate-500">({u.exercises.length} ej.)</span>
+                          <strong>BANCO:</strong> Verbos Irregulares (Past Simple)
                         </span>
                       </label>
-                    ))}
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={selectedExamUnits.includes('bank-irregular-verbs')}
-                        onChange={() => toggleExamUnit('bank-irregular-verbs')}
-                        className="h-5 w-5 rounded border-slate-300 text-blue-700"
-                      />
-                      <span className="text-sm font-medium text-slate-800">
-                        <strong>BANCO:</strong> Verbos Irregulares (Past Simple)
-                      </span>
-                    </label>
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-slate-50">
-                      <input
-                        type="checkbox"
-                        checked={selectedExamUnits.includes('bank-expressions')}
-                        onChange={() => toggleExamUnit('bank-expressions')}
-                        className="h-5 w-5 rounded border-slate-300 text-blue-700"
-                      />
-                      <span className="text-sm font-medium text-slate-800">
-                        <strong>BANCO:</strong> Expresiones Útiles
-                      </span>
-                    </label>
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-slate-50">
+                        <input
+                          type="checkbox"
+                          checked={selectedExamUnits.includes('bank-expressions')}
+                          onChange={() => toggleExamUnit('bank-expressions')}
+                          className="h-5 w-5 shrink-0 rounded border-slate-300 text-blue-700"
+                        />
+                        <span className="text-sm font-medium text-slate-800">
+                          <strong>BANCO:</strong> Expresiones Útiles
+                        </span>
+                      </label>
+                    </div>
                   </div>
                 </div>
 
