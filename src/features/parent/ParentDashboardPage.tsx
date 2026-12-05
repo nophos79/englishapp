@@ -26,7 +26,9 @@ import {
   getCourse,
   getExerciseById,
   getOrderedUnitsForCourse,
+  getUnitById,
 } from '../../data/curriculum';
+import { describeAttempt, formatDurationEs } from '../../domain/attemptSummary';
 import { generateExamExercises } from '../../domain/examGenerator';
 import {
   computeFamilyGoalProgress,
@@ -68,6 +70,8 @@ export function ParentDashboardPage() {
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
   const [familyRewards, setFamilyRewards] = useState<FamilyRewardGoal[]>([]);
   const [expandedAttemptId, setExpandedAttemptId] = useState<string | null>(null);
+  const [historyModeFilter, setHistoryModeFilter] = useState<'all' | 'practice' | 'exam' | 'other'>('all');
+  const [historyCourseFilter, setHistoryCourseFilter] = useState<'all' | CourseId>('all');
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
   // Add student form
@@ -138,9 +142,53 @@ export function ParentDashboardPage() {
     };
   }, [selectedStudent, tab]);
 
+  useEffect(() => {
+    setHistoryModeFilter('all');
+    setHistoryCourseFilter('all');
+    setExpandedAttemptId(null);
+  }, [selectedStudentId]);
+
   const studentRewards = useMemo(
     () => computeStudentRewards(attempts, { lookupExercise: getExerciseById }),
     [attempts],
+  );
+
+  const examsById = useMemo(
+    () => Object.fromEntries(exams.map((ex) => [ex.id, ex])) as Record<string, CustomExam>,
+    [exams],
+  );
+
+  const enrichedAttempts = useMemo(
+    () => attempts.map((attempt) => ({ attempt, summary: describeAttempt(attempt, examsById) })),
+    [attempts, examsById],
+  );
+
+  const availableHistoryCourses = useMemo(() => {
+    const ids = new Set<CourseId>();
+    for (const item of enrichedAttempts) {
+      for (const cid of item.summary.courseIds) ids.add(cid);
+    }
+    return COURSES.filter((c) => ids.has(c.id));
+  }, [enrichedAttempts]);
+
+  const filteredAttempts = useMemo(
+    () =>
+      enrichedAttempts.filter(({ attempt, summary }) => {
+        if (historyModeFilter === 'practice' && attempt.mode !== 'practice') return false;
+        if (historyModeFilter === 'exam' && attempt.mode !== 'exam') return false;
+        if (
+          historyModeFilter === 'other' &&
+          attempt.mode !== 'mistake_review' &&
+          attempt.mode !== 'bank_practice'
+        ) {
+          return false;
+        }
+        if (historyCourseFilter !== 'all' && !summary.courseIds.includes(historyCourseFilter)) {
+          return false;
+        }
+        return true;
+      }),
+    [enrichedAttempts, historyModeFilter, historyCourseFilter],
   );
 
   const showToast = (msg: string) => {
@@ -764,35 +812,59 @@ export function ParentDashboardPage() {
                 <p className="mt-3 text-sm text-slate-500">Todavía no has creado exámenes para este alumno.</p>
               ) : (
                 <div className="mt-3 space-y-2.5">
-                  {exams.map((ex) => (
-                    <div key={ex.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900">{ex.title}</span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                            ex.status === 'completed'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : ex.status === 'abandoned'
-                                ? 'bg-rose-100 text-rose-800'
-                                : ex.status === 'in_progress'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-blue-100 text-blue-800'
-                          }`}
-                        >
-                          {ex.status === 'pending'
-                            ? 'Pendiente'
-                            : ex.status === 'in_progress'
-                              ? 'En curso'
-                              : ex.status === 'completed'
-                                ? 'Entregado'
-                                : 'Abandonado'}
-                        </span>
+                  {exams.map((ex) => {
+                    const examUnitLabels = ex.unitIds
+                      .map((id) => getUnitById(id)?.code)
+                      .filter((code): code is string => Boolean(code));
+                    const focusLabel =
+                      ex.skillFocus === 'vocabulary'
+                        ? 'Vocabulario'
+                        : ex.skillFocus === 'grammar'
+                          ? 'Gramática'
+                          : 'Mixto';
+                    return (
+                      <div key={ex.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900">{ex.title}</span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                              ex.status === 'completed'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : ex.status === 'abandoned'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : ex.status === 'in_progress'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-blue-100 text-blue-800'
+                            }`}
+                          >
+                            {ex.status === 'pending'
+                              ? 'Pendiente'
+                              : ex.status === 'in_progress'
+                                ? 'En curso'
+                                : ex.status === 'completed'
+                                  ? 'Entregado'
+                                  : 'Abandonado'}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                          <span className="rounded-md bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200">
+                            {getCourse(ex.courseId).label}
+                          </span>
+                          {examUnitLabels.length > 0 && (
+                            <span className="rounded-md bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200">
+                              {examUnitLabels.join(', ')}
+                            </span>
+                          )}
+                          <span className="rounded-md bg-blue-50 px-2 py-0.5 text-blue-800">
+                            {focusLabel}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs text-slate-600">
+                          {ex.exerciseIds.length} preguntas · Creado el {new Date(ex.createdAt).toLocaleString('es-ES')}
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-slate-600">
-                        {ex.exerciseIds.length} preguntas · Creado el {new Date(ex.createdAt).toLocaleString('es-ES')}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -806,7 +878,7 @@ export function ParentDashboardPage() {
               Historial inmutable de {selectedStudent.nickname}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Todos los intentos de práctica, exámenes entregados y abandonos quedan registrados con fecha y hora.
+              Todos los intentos de práctica, exámenes entregados y abandonos quedan registrados con su curso, bloque, unidad y respuestas.
             </p>
 
             {attempts.length === 0 ? (
@@ -814,86 +886,219 @@ export function ParentDashboardPage() {
                 Aún no hay sesiones ni exámenes registrados para este alumno.
               </p>
             ) : (
-              <div className="mt-4 space-y-3">
-                {attempts.map((att) => {
-                  const isExpanded = expandedAttemptId === att.id;
-                  return (
-                    <div key={att.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { id: 'all', label: 'Todos' },
+                      { id: 'practice', label: 'Prácticas SA' },
+                      { id: 'exam', label: 'Exámenes' },
+                      { id: 'other', label: 'Repaso / Banco' },
+                    ].map((opt) => (
                       <button
+                        key={opt.id}
                         type="button"
-                        onClick={() => setExpandedAttemptId(isExpanded ? null : att.id)}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+                        onClick={() =>
+                          setHistoryModeFilter(opt.id as 'all' | 'practice' | 'exam' | 'other')
+                        }
+                        className={`touch-target rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                          historyModeFilter === opt.id
+                            ? 'bg-blue-700 text-white shadow-xs'
+                            : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100'
+                        }`}
                       >
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-lg bg-blue-100 px-2 py-0.5 text-xs font-bold uppercase text-blue-800">
-                              {att.mode === 'exam'
-                                ? 'Examen'
-                                : att.mode === 'mistake_review'
-                                  ? 'Repaso errores'
-                                  : att.mode === 'bank_practice'
-                                    ? 'Banco'
-                                    : 'Práctica SA'}
-                            </span>
-                            {att.status === 'abandoned' && (
-                              <span className="rounded-lg bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
-                                ABANDONADO
-                              </span>
-                            )}
-                            {att.mode === 'exam' && (att.focusLossCount ?? 0) > 0 && (
-                              <span className="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
-                                ⚠️ Salió de la app {att.focusLossCount}{' '}
-                                {att.focusLossCount === 1 ? 'vez' : 'veces'} ({att.focusLossSeconds ?? 0}s)
-                              </span>
-                            )}
-                            {att.mode === 'exam' && (att.focusLossCount ?? 0) === 0 && att.status === 'completed' && (
-                              <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                                ✓ Sin salidas de la app
-                              </span>
-                            )}
-                            <span className="text-sm font-bold text-slate-900">
-                              {att.correctCount}/{att.totalQuestions} aciertos ({att.scorePercent}%)
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-600">
-                            {new Date(att.finishedAt).toLocaleString('es-ES')} · Duración: {att.durationSeconds}s
-                          </p>
-                        </div>
-                        <span className="text-xs font-bold text-blue-700">
-                          {isExpanded ? 'Ocultar detalle ▲' : 'Ver respuestas ▼'}
-                        </span>
+                        {opt.label}
                       </button>
+                    ))}
+                  </div>
 
-                      {isExpanded && (
-                        <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
-                          {att.answersDetail.map((ans, idx) => (
-                            <div
-                              key={`${att.id}-${idx}`}
-                              className="flex items-start gap-2 rounded-xl bg-white p-2.5 text-xs"
-                            >
-                              {ans.isCorrect ? (
-                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                              ) : (
-                                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                              )}
-                              <div>
-                                <p className="font-semibold text-slate-800">
-                                  Respuesta alumno: <span className="font-mono">{ans.submittedAnswer || '(vacía)'}</span>
-                                </p>
-                                {!ans.isCorrect && (
-                                  <p className="text-emerald-700">
-                                    Esperada: <span className="font-mono">{ans.expectedAnswers.join(' / ')}</span>
-                                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {availableHistoryCourses.length > 0 && (
+                      <select
+                        aria-label="Filtrar por curso"
+                        value={historyCourseFilter}
+                        onChange={(e) => setHistoryCourseFilter(e.target.value as 'all' | CourseId)}
+                        className="touch-target rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700"
+                      >
+                        <option value="all">Todos los cursos</option>
+                        {availableHistoryCourses.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <span className="text-xs font-semibold text-slate-500">
+                      Mostrando {filteredAttempts.length} de {attempts.length}
+                    </span>
+                  </div>
+                </div>
+
+                {filteredAttempts.length === 0 ? (
+                  <p className="mt-4 rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500">
+                    No hay registros que coincidan con el filtro seleccionado.
+                  </p>
+                ) : (
+                  <div className="mt-4 space-y-3">
+                    {filteredAttempts.map(({ attempt: att, summary }) => {
+                      const isExpanded = expandedAttemptId === att.id;
+                      return (
+                        <div key={att.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedAttemptId(isExpanded ? null : att.id)}
+                            className="flex w-full flex-wrap items-start justify-between gap-3 text-left"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`rounded-lg px-2 py-0.5 text-xs font-bold uppercase ${
+                                    att.mode === 'exam'
+                                      ? 'bg-purple-100 text-purple-800'
+                                      : att.mode === 'mistake_review'
+                                        ? 'bg-amber-100 text-amber-900'
+                                        : att.mode === 'bank_practice'
+                                          ? 'bg-teal-100 text-teal-800'
+                                          : 'bg-blue-100 text-blue-800'
+                                  }`}
+                                >
+                                  {summary.modeLabel}
+                                </span>
+                                {summary.activityLabel && (
+                                  <span className="rounded-lg bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-900">
+                                    {summary.activityLabel}
+                                  </span>
+                                )}
+                                {att.status === 'abandoned' && (
+                                  <span className="rounded-lg bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
+                                    ABANDONADO
+                                  </span>
+                                )}
+                                {att.mode === 'exam' && (att.focusLossCount ?? 0) > 0 && (
+                                  <span className="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
+                                    ⚠️ Salió de la app {att.focusLossCount}{' '}
+                                    {att.focusLossCount === 1 ? 'vez' : 'veces'} ({att.focusLossSeconds ?? 0}s)
+                                  </span>
+                                )}
+                                {att.mode === 'exam' && (att.focusLossCount ?? 0) === 0 && att.status === 'completed' && (
+                                  <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
+                                    ✓ Sin salidas de la app
+                                  </span>
                                 )}
                               </div>
+
+                              <p className="mt-1.5 text-base font-extrabold text-slate-900">
+                                {summary.title}
+                              </p>
+
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-700">
+                                {summary.courseLabel && (
+                                  <span className="rounded-md bg-white px-2 py-0.5 ring-1 ring-slate-200">
+                                    Curso: {summary.courseLabel}
+                                  </span>
+                                )}
+                                {summary.termLabel && (
+                                  <span className="rounded-md bg-white px-2 py-0.5 ring-1 ring-slate-200">
+                                    {summary.termLabel}
+                                  </span>
+                                )}
+                                {summary.blockLabel && (
+                                  <span className="rounded-md bg-white px-2 py-0.5 ring-1 ring-slate-200">
+                                    {summary.blockLabel}
+                                  </span>
+                                )}
+                              </div>
+
+                              {(att.mode === 'exam' || att.mode === 'mistake_review') &&
+                                summary.unitLabels.length > 0 && (
+                                  <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-semibold text-slate-600">
+                                    {summary.unitLabels.map((lbl) => (
+                                      <span
+                                        key={lbl}
+                                        className="rounded-md bg-slate-200/70 px-2 py-0.5 text-slate-700"
+                                      >
+                                        {lbl}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+
+                              <p className="mt-1.5 text-xs text-slate-600">
+                                {new Date(att.finishedAt).toLocaleString('es-ES')} · Duración:{' '}
+                                {formatDurationEs(att.durationSeconds)}
+                              </p>
                             </div>
-                          ))}
+
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              <span
+                                className={`rounded-xl px-2.5 py-1 text-sm font-extrabold ${
+                                  att.scorePercent >= 70
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : att.scorePercent >= 50
+                                      ? 'bg-amber-100 text-amber-900'
+                                      : 'bg-rose-100 text-rose-800'
+                                }`}
+                              >
+                                {att.correctCount}/{att.totalQuestions} ({att.scorePercent}%)
+                              </span>
+                              <span className="text-xs font-bold text-blue-700">
+                                {isExpanded ? 'Ocultar detalle ▲' : 'Ver respuestas ▼'}
+                              </span>
+                            </div>
+                          </button>
+
+                          {isExpanded && (
+                            <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+                              {att.answersDetail.map((ans, idx) => {
+                                const ex = getExerciseById(ans.exerciseId);
+                                const unit = getUnitById(ans.unitId);
+                                return (
+                                  <div
+                                    key={`${att.id}-${idx}`}
+                                    className="flex items-start gap-2.5 rounded-xl bg-white p-3 text-xs"
+                                  >
+                                    {ans.isCorrect ? (
+                                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                                    ) : (
+                                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                                    )}
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-bold text-slate-500">#{idx + 1}</span>
+                                        {unit && (
+                                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">
+                                            {getCourse(unit.courseId).label} · {unit.code}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {ex && (
+                                        <p className="font-semibold text-slate-900">
+                                          {ex.promptEs}
+                                          {ex.promptEn ? ` — "${ex.promptEn}"` : ''}
+                                        </p>
+                                      )}
+                                      <p className="font-semibold text-slate-700">
+                                        Respuesta alumno:{' '}
+                                        <span className="font-mono">{ans.submittedAnswer || '(vacía)'}</span>
+                                      </p>
+                                      {!ans.isCorrect && (
+                                        <p className="font-semibold text-emerald-700">
+                                          Esperada:{' '}
+                                          <span className="font-mono">{ans.expectedAnswers.join(' / ')}</span>
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
           </section>
         )}

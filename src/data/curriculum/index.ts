@@ -48,14 +48,12 @@ export function getOrderedUnitsForCourse(courseId: CourseId): LearningUnit[] {
     .sort((a, b) => a.schoolOrder - b.schoolOrder);
 }
 
+const UNIT_BY_ID = new Map<string, LearningUnit>(
+  COURSES.flatMap((c) => c.terms.flatMap((t) => t.units.map((u) => [u.id, u] as const))),
+);
+
 export function getUnitById(unitId: string): LearningUnit | undefined {
-  for (const course of COURSES) {
-    for (const term of course.terms) {
-      const found = term.units.find((u) => u.id === unitId);
-      if (found) return found;
-    }
-  }
-  return undefined;
+  return UNIT_BY_ID.get(unitId);
 }
 
 /**
@@ -106,11 +104,18 @@ export function getExpressionExercises(): ExerciseItem[] {
   });
 }
 
+const ALL_EXERCISES: ExerciseItem[] = [
+  ...COURSES.flatMap((c) => c.terms.flatMap((t) => t.units.flatMap((u) => u.exercises))),
+  ...getIrregularVerbExercises(),
+  ...getExpressionExercises(),
+];
+
+const EXERCISE_BY_ID = new Map<string, ExerciseItem>(ALL_EXERCISES.map((e) => [e.id, e]));
+
 export function getAllExercises(): ExerciseItem[] {
-  const courseExercises = COURSES.flatMap((c) => c.terms.flatMap((t) => t.units.flatMap((u) => u.exercises)));
-  return [...courseExercises, ...getIrregularVerbExercises(), ...getExpressionExercises()];
+  return ALL_EXERCISES;
 }
 
 export function getExerciseById(exerciseId: string): ExerciseItem | undefined {
-  return getAllExercises().find((e) => e.id === exerciseId);
+  return EXERCISE_BY_ID.get(exerciseId);
 }
