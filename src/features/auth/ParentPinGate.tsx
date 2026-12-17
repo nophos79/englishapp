@@ -80,6 +80,7 @@ export function ParentPinGate() {
           <PinKeypad
             title="Zona Padres"
             subtitle="Introduce tu PIN parental para gestionar alumnos, unidades, exámenes e historial."
+            autoSubmit
             onSubmit={handleVerify}
             onCancel={() => navigate('/')}
           />

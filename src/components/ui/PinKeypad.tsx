@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Delete, Lock } from 'lucide-react';
 
 interface PinKeypadProps {
@@ -10,6 +10,7 @@ interface PinKeypadProps {
   onCancel?: () => void;
   submitLabel?: string;
   enableCooldown?: boolean;
+  autoSubmit?: boolean;
 }
 
 export function PinKeypad({
@@ -21,12 +22,18 @@ export function PinKeypad({
   onCancel,
   submitLabel = 'Confirmar PIN',
   enableCooldown = true,
+  autoSubmit = false,
 }: PinKeypadProps) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [autoMismatchHint, setAutoMismatchHint] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [autoChecking, setAutoChecking] = useState(false);
+
+  const verifySeqRef = useRef(0);
+  const succeededRef = useRef(false);
+  const failedAttemptsRef = useRef(0);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -36,45 +43,117 @@ export function PinKeypad({
     return () => window.clearInterval(timer);
   }, [cooldownSeconds]);
 
+  const recordFailure = useCallback(() => {
+    const nextFails = failedAttemptsRef.current + 1;
+    failedAttemptsRef.current = nextFails;
+    setPin('');
+    setAutoMismatchHint(false);
+    if (enableCooldown && nextFails >= 5) {
+      setCooldownSeconds(30);
+      setError('Demasiados intentos fallidos. Espera 30 segundos.');
+    } else {
+      setError(`PIN incorrecto (${nextFails}/5).`);
+    }
+  }, [enableCooldown]);
+
   const appendDigit = useCallback(
     (digit: string) => {
-      if (cooldownSeconds > 0 || submitting) return;
+      if (cooldownSeconds > 0 || submitting || succeededRef.current) return;
       setPin((prev) => (prev.length < maxLength ? prev + digit : prev));
       setError(null);
+      setAutoMismatchHint(false);
     },
     [cooldownSeconds, submitting, maxLength],
   );
 
   const removeDigit = useCallback(() => {
-    if (submitting) return;
+    if (submitting || succeededRef.current) return;
     setPin((prev) => prev.slice(0, -1));
     setError(null);
+    setAutoMismatchHint(false);
+  }, [submitting]);
+
+  const clearPin = useCallback(() => {
+    if (submitting || succeededRef.current) return;
+    verifySeqRef.current += 1;
+    setPin('');
+    setError(null);
+    setAutoMismatchHint(false);
+    setAutoChecking(false);
   }, [submitting]);
 
   const handleConfirm = useCallback(async () => {
-    if (cooldownSeconds > 0 || pin.length < minLength || submitting) return;
+    if (cooldownSeconds > 0 || pin.length < minLength || submitting || succeededRef.current) {
+      return;
+    }
+    const seq = ++verifySeqRef.current;
     setSubmitting(true);
     setError(null);
+    setAutoMismatchHint(false);
     try {
       const result = await onSubmit(pin);
+      if (seq !== verifySeqRef.current || succeededRef.current) return;
       if (result === false) {
-        const nextFails = failedAttempts + 1;
-        setFailedAttempts(nextFails);
-        setPin('');
-        if (enableCooldown && nextFails >= 5) {
-          setCooldownSeconds(30);
-          setError('Demasiados intentos fallidos. Espera 30 segundos.');
-        } else {
-          setError(`PIN incorrecto (${nextFails}/5).`);
-        }
+        recordFailure();
+      } else {
+        succeededRef.current = true;
       }
     } catch (err) {
+      if (seq !== verifySeqRef.current) return;
       setError(err instanceof Error ? err.message : 'Error al comprobar el PIN.');
       setPin('');
     } finally {
-      setSubmitting(false);
+      if (seq === verifySeqRef.current) {
+        setSubmitting(false);
+      }
     }
-  }, [cooldownSeconds, pin, minLength, submitting, onSubmit, failedAttempts, enableCooldown]);
+  }, [cooldownSeconds, pin, minLength, submitting, onSubmit, recordFailure]);
+
+  // Smartphone-style auto-unlock when autoSubmit is enabled
+  useEffect(() => {
+    if (
+      !autoSubmit ||
+      cooldownSeconds > 0 ||
+      submitting ||
+      succeededRef.current ||
+      pin.length < minLength
+    ) {
+      return;
+    }
+
+    const seq = ++verifySeqRef.current;
+    const candidate = pin;
+    let cancelled = false;
+
+    setAutoChecking(true);
+    setAutoMismatchHint(false);
+
+    void (async () => {
+      try {
+        const result = await onSubmit(candidate);
+        if (cancelled || seq !== verifySeqRef.current || succeededRef.current) return;
+        if (result !== false) {
+          succeededRef.current = true;
+        } else if (candidate.length >= maxLength) {
+          recordFailure();
+        } else {
+          setAutoMismatchHint(true);
+        }
+      } catch (err) {
+        if (cancelled || seq !== verifySeqRef.current) return;
+        setError(err instanceof Error ? err.message : 'Error al comprobar el PIN.');
+        setPin('');
+      } finally {
+        if (!cancelled && seq === verifySeqRef.current) {
+          setAutoChecking(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [autoSubmit, pin, minLength, maxLength, cooldownSeconds, submitting, onSubmit, recordFailure]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -93,10 +172,7 @@ export function PinKeypad({
       } else if (e.key === 'Delete') {
         e.preventDefault();
         e.stopPropagation();
-        if (!submitting) {
-          setPin('');
-          setError(null);
-        }
+        clearPin();
       } else if (e.key === 'Enter' || e.key === 'NumpadEnter') {
         e.preventDefault();
         e.stopPropagation();
@@ -108,10 +184,10 @@ export function PinKeypad({
       }
     };
 
-    // Capture phase guarantees Enter submits the PIN even if a keypad button holds focus
+    // Capture phase guarantees keyboard digits/Enter work even if a keypad button holds focus
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [appendDigit, removeDigit, handleConfirm, onCancel, submitting]);
+  }, [appendDigit, removeDigit, clearPin, handleConfirm, onCancel]);
 
   const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -139,6 +215,16 @@ export function PinKeypad({
           </div>
         ))}
       </div>
+
+      {autoSubmit && autoChecking && !error && (
+        <p className="mb-3 text-center text-xs font-bold text-sky-700">Comprobando PIN...</p>
+      )}
+
+      {autoSubmit && autoMismatchHint && !error && (
+        <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs font-bold text-amber-800">
+          PIN no reconocido. Si tiene 5 o 6 dígitos sigue escribiendo; si no, pulsa Borrar.
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="mb-3 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-center text-sm font-bold text-rose-700">
@@ -171,7 +257,7 @@ export function PinKeypad({
           type="button"
           onClick={(e) => {
             e.currentTarget.blur();
-            setPin('');
+            clearPin();
           }}
           disabled={submitting}
           className="btn-duo btn-duo-white py-2.5 text-sm font-extrabold text-slate-600"
@@ -204,14 +290,16 @@ export function PinKeypad({
       </div>
 
       <div className="mt-5 flex flex-col gap-2.5">
-        <button
-          type="button"
-          onClick={() => void handleConfirm()}
-          disabled={pin.length < minLength || cooldownSeconds > 0 || submitting}
-          className="btn-duo btn-duo-green w-full px-4 py-3 text-base disabled:opacity-40"
-        >
-          {submitting ? 'Comprobando...' : submitLabel}
-        </button>
+        {!autoSubmit && (
+          <button
+            type="button"
+            onClick={() => void handleConfirm()}
+            disabled={pin.length < minLength || cooldownSeconds > 0 || submitting}
+            className="btn-duo btn-duo-green w-full px-4 py-3 text-base disabled:opacity-40"
+          >
+            {submitting ? 'Comprobando...' : submitLabel}
+          </button>
+        )}
         {onCancel && (
           <button
             type="button"
@@ -224,7 +312,14 @@ export function PinKeypad({
       </div>
 
       <p className="mt-3 text-center text-xs font-semibold text-slate-400">
-        En PC puedes teclear el PIN y pulsar <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">Intro</kbd>
+        {autoSubmit ? (
+          'Se desbloquea automáticamente al introducir tu PIN.'
+        ) : (
+          <>
+            En PC puedes teclear el PIN y pulsar{' '}
+            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">Intro</kbd>
+          </>
+        )}
       </p>
     </div>
   );
