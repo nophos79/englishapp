@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { getExerciseById } from '../../src/data/curriculum';
 import {
+  BADGE_TIER_COINS,
+  calculateAttemptCoins,
   calculateAttemptXp,
   classifyAttemptActivity,
   computeFamilyGoalProgress,
   computeStudentRewards,
+  EXPLORER_RANKS,
   getMetricCurrentValue,
 } from '../../src/domain/rewardsEngine';
 import type { AnswerDetail, AttemptRecord, FamilyRewardGoal } from '../../src/domain/types';
@@ -64,23 +67,90 @@ describe('RewardsEngine', () => {
     expect(calculateAttemptXp(abandoned, 0)).toBe(0);
   });
 
-  it('tracks ranks from Starter Explorer upward cleanly', () => {
+  it('tracks ranks across 10 levels cleanly', () => {
     const now = new Date(2026, 10, 25, 12, 0, 0);
     const low = computeStudentRewards([makeAttempt({ finishedAt: '2026-11-25T10:00:00' })], { now });
     expect(low.totalXp).toBe(75);
     expect(low.rank.level).toBe(1);
     expect(low.nextRank?.level).toBe(2);
+    expect(EXPLORER_RANKS).toHaveLength(10);
+    expect(EXPLORER_RANKS[9].minXp).toBe(12000);
 
     const level2 = computeStudentRewards(
       [
         makeAttempt({ id: 'a1', unitId: '5p-starter', finishedAt: '2026-11-23T10:00:00' }),
         makeAttempt({ id: 'a2', unitId: '5p-sa1-school', finishedAt: '2026-11-24T10:00:00' }),
+        makeAttempt({ id: 'a3', unitId: '5p-sa2-in-nature', finishedAt: '2026-11-25T10:00:00' }),
       ],
       { now },
     );
-    expect(level2.totalXp).toBe(150);
+    expect(level2.totalXp).toBe(225);
     expect(level2.rank.level).toBe(2);
     expect(level2.rank.title).toBe('London Walker');
+  });
+
+  it('calculates coins, 4-tier passport stamps, and weekly missions', () => {
+    const perfect5 = makeAttempt({ correctCount: 5, scorePercent: 100, totalQuestions: 5 });
+    // 5*2 + 4 (complete) + 8 (100% >=5) = 22 coins
+    expect(calculateAttemptCoins(perfect5, 0)).toBe(22);
+    expect(calculateAttemptCoins(perfect5, 2)).toBe(6);
+
+    const now = new Date(2026, 10, 25, 18, 0, 0);
+    const listening35: AnswerDetail[] = Array.from({ length: 35 }, () => ({
+      exerciseId: '5p-sa1-lc1',
+      unitId: '5p-sa1-school',
+      submittedAnswer: 'x',
+      expectedAnswers: ['x'],
+      isCorrect: true,
+    }));
+    const summary = computeStudentRewards(
+      [
+        makeAttempt({
+          id: 'w1',
+          unitId: '5p-sa1-school',
+          totalQuestions: 35,
+          correctCount: 35,
+          scorePercent: 100,
+          stars: 3,
+          finishedAt: '2026-11-23T16:00:00',
+          answersDetail: listening35,
+        }),
+        makeAttempt({
+          id: 'w2',
+          unitId: '5p-sa2-in-nature',
+          totalQuestions: 5,
+          correctCount: 5,
+          scorePercent: 100,
+          stars: 3,
+          finishedAt: '2026-11-24T16:00:00',
+        }),
+        makeAttempt({
+          id: 'w3',
+          unitId: '5p-sa3-carnival',
+          totalQuestions: 5,
+          correctCount: 5,
+          scorePercent: 100,
+          stars: 3,
+          finishedAt: '2026-11-25T16:00:00',
+        }),
+      ],
+      { now, lookupExercise: getExerciseById },
+    );
+
+    const listeningBadge = summary.badges.find((b) => b.id === 'listening_ear');
+    expect(listeningBadge?.tier).toBe(2); // Plata (35+)
+    expect(listeningBadge?.tierLabel).toBe('Plata');
+    expect(listeningBadge?.nextTierCoins).toBe(BADGE_TIER_COINS[2]);
+
+    expect(summary.totalBadgeTiersCount).toBe(44);
+    expect(summary.weeklyMissions).toHaveLength(3);
+    expect(summary.weeklyMissions.find((m) => m.id === 'weekly_days')?.completed).toBe(true);
+    expect(summary.weeklyMissions.find((m) => m.id === 'weekly_correct')?.completed).toBe(true);
+    expect(summary.badgeCoins).toBeGreaterThan(0);
+    expect(summary.missionCoins).toBeGreaterThanOrEqual(60);
+    expect(summary.totalEarnedCoins).toBe(
+      summary.sessionCoins + summary.badgeCoins + summary.missionCoins,
+    );
   });
 
   it('tracks friendly 7-day weekly goal and unlocks Listening, Reading, Mistake, Exam & Star stamps', () => {

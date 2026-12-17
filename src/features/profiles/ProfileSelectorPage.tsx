@@ -1,18 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CloudOff, Lock, RefreshCw, Shield, Sparkles } from 'lucide-react';
-import { getAvatar } from '../../components/ui/Avatars';
+import { AvatarBadge } from '../../components/ui/AvatarBadge';
+import { getStudentTitle } from '../../components/ui/Avatars';
 import { useApp } from '../../context/AppContext';
 import { getCourse } from '../../data/curriculum';
+import type { StudentCosmetics } from '../../domain/types';
+import { familyRepository } from '../../services/familyRepository';
 
 export function ProfileSelectorPage() {
   const { students, selectStudent, lockParent, localMode, isOnline, pendingSyncCount } = useApp();
   const navigate = useNavigate();
+  const [cosmeticsMap, setCosmeticsMap] = useState<Record<string, StudentCosmetics>>({});
 
   // Always lock Parent Zone automatically upon returning to Profile Selector
   useEffect(() => {
     lockParent();
-  }, [lockParent]);
+    void familyRepository.listAllCosmetics().then(setCosmeticsMap);
+  }, [lockParent, students]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-100 via-emerald-50/40 to-amber-50/40 p-4 sm:p-8">
@@ -72,7 +77,8 @@ export function ProfileSelectorPage() {
           </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {students.map((student) => {
-              const avatar = getAvatar(student.avatarId);
+              const cos = cosmeticsMap[student.id];
+              const equippedTitle = getStudentTitle(cos?.equippedTitle);
               const course = getCourse(student.courseId);
               return (
                 <button
@@ -84,14 +90,23 @@ export function ProfileSelectorPage() {
                   }}
                   className="group flex flex-col items-center rounded-3xl border-2 border-b-4 border-sky-200 bg-white p-6 text-center shadow-sm transition hover:-translate-y-1 hover:border-emerald-400 hover:shadow-md active:translate-y-0"
                 >
-                  <div
-                    className={`mb-3 flex h-24 w-24 items-center justify-center rounded-3xl text-5xl shadow-inner transition group-hover:scale-105 ${avatar.bg}`}
-                  >
-                    {avatar.emoji}
+                  <div className="mb-3 transition group-hover:scale-105">
+                    <AvatarBadge
+                      avatarId={student.avatarId}
+                      frameId={cos?.equippedFrame}
+                      size="lg"
+                    />
                   </div>
                   <span className="text-2xl font-black text-slate-900 group-hover:text-emerald-700">
                     {student.nickname}
                   </span>
+                  {equippedTitle && (
+                    <span
+                      className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-black ${equippedTitle.badgeClass}`}
+                    >
+                      {equippedTitle.emoji} {equippedTitle.label}
+                    </span>
+                  )}
                   <span className="mt-2 rounded-full bg-emerald-100 px-3.5 py-1 text-xs font-extrabold text-emerald-800">
                     {course.label}
                   </span>

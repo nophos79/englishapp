@@ -12,10 +12,12 @@ import {
   Star,
   Trophy,
 } from 'lucide-react';
+import { AvatarBadge } from '../../components/ui/AvatarBadge';
 import {
-  getAvatar,
+  computeSpentCoins,
   getStoredStudentThemeId,
   getStudentTheme,
+  getStudentTitle,
 } from '../../components/ui/Avatars';
 import { ThemeBackdrop, ThemeSceneBanner } from '../../components/ui/ThemeDecor';
 import { useApp } from '../../context/AppContext';
@@ -36,6 +38,7 @@ import type {
   CustomExam,
   ExerciseItem,
   FamilyRewardGoal,
+  StudentCosmetics,
 } from '../../domain/types';
 import { familyRepository } from '../../services/familyRepository';
 
@@ -96,6 +99,7 @@ export function StudentRoadmapPage() {
   const [exams, setExams] = useState<CustomExam[]>([]);
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
   const [familyRewards, setFamilyRewards] = useState<FamilyRewardGoal[]>([]);
+  const [cosmetics, setCosmetics] = useState<StudentCosmetics | null>(null);
   const [pendingMistakes, setPendingMistakes] = useState(0);
   const scrolledUnitRef = useRef<string | null>(null);
 
@@ -162,12 +166,13 @@ export function StudentRoadmapPage() {
     let cancelled = false;
     async function load() {
       await familyRepository.refreshFromRemote();
-      const [access, examList, attemptList, mistakes, rewardList] = await Promise.all([
+      const [access, examList, attemptList, mistakes, rewardList, studentCosmetics] = await Promise.all([
         familyRepository.getUnitAccess(activeStudentId!),
         familyRepository.listExams(activeStudentId!),
         familyRepository.listAttempts(activeStudentId!),
         familyRepository.listPendingMistakes(activeStudentId!),
         familyRepository.listFamilyRewards(activeStudentId!),
+        familyRepository.getStudentCosmetics(activeStudentId!),
       ]);
       if (!cancelled) {
         setUnitAccess(access);
@@ -175,6 +180,7 @@ export function StudentRoadmapPage() {
         setAttempts(attemptList);
         setPendingMistakes(mistakes.length);
         setFamilyRewards(rewardList);
+        setCosmetics(studentCosmetics);
       }
     }
     void load();
@@ -190,8 +196,12 @@ export function StudentRoadmapPage() {
 
   if (!activeStudent) return null;
 
-  const avatar = getAvatar(activeStudent.avatarId);
-  const activeTheme = getStudentTheme(getStoredStudentThemeId(activeStudent.id));
+  const activeTheme = getStudentTheme(cosmetics?.equippedTheme ?? getStoredStudentThemeId(activeStudent.id));
+  const equippedTitle = getStudentTitle(cosmetics?.equippedTitle);
+  const availableCoins = Math.max(
+    0,
+    studentRewards.totalEarnedCoins - computeSpentCoins(cosmetics?.ownedItems ?? []),
+  );
   const defaultCourse = getCourse(activeStudent.courseId);
   const course = getCourse(selectedCourseId);
   const activeFamilyGoal = familyRewards.find(
@@ -225,13 +235,24 @@ export function StudentRoadmapPage() {
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl shadow-xs ${avatar.bg}`}>
-              {avatar.emoji}
-            </div>
+            <AvatarBadge
+              avatarId={activeStudent.avatarId}
+              frameId={cosmetics?.equippedFrame}
+              size="sm"
+            />
             <div>
-              <h1 className={`text-xl font-black ${activeTheme.headerTitleClass}`}>
-                ¡Hola, {activeStudent.nickname}!
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className={`text-xl font-black ${activeTheme.headerTitleClass}`}>
+                  ¡Hola, {activeStudent.nickname}!
+                </h1>
+                {equippedTitle && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black ${equippedTitle.badgeClass}`}
+                  >
+                    {equippedTitle.emoji} {equippedTitle.label}
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 <span className={`text-xs font-extrabold ${activeTheme.headerSubtitleClass}`}>
                   Tu curso: {defaultCourse.label}
@@ -314,12 +335,15 @@ export function StudentRoadmapPage() {
                   <span className="text-sm font-black text-slate-900">
                     Nv.{studentRewards.rank.level} · {studentRewards.rank.title}
                   </span>
+                  <span className="rounded-full bg-yellow-100 px-2 py-0.5 text-[11px] font-black text-yellow-900 ring-1 ring-yellow-300">
+                    🪙 {availableCoins}
+                  </span>
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-black text-amber-800">
                     ⚡ {studentRewards.totalXp} XP
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-black text-emerald-800">
-                    <Award className="h-3 w-3" /> {studentRewards.earnedBadgesCount}/
-                    {studentRewards.totalBadgesCount} sellos
+                    <Award className="h-3 w-3" /> {studentRewards.earnedBadgeTiersCount}/
+                    {studentRewards.totalBadgeTiersCount} hitos
                   </span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
@@ -359,7 +383,7 @@ export function StudentRoadmapPage() {
               onClick={() => navigate('/rewards')}
               className="btn-duo btn-duo-amber inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm disabled:opacity-40"
             >
-              <Trophy className="h-4 w-4" /> Mi Pasaporte y Premios
+              <Trophy className="h-4 w-4" /> Pasaporte y Tienda
             </button>
           </div>
 

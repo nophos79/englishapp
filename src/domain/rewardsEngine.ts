@@ -12,14 +12,32 @@ export interface ExplorerRank {
   minXp: number;
 }
 
+export type BadgeTier = 0 | 1 | 2 | 3 | 4;
+
 export interface PassportBadge {
   id: string;
   title: string;
   description: string;
   emoji: string;
   earned: boolean;
+  tier: BadgeTier;
+  tierLabel: 'Sin sello' | 'Bronce' | 'Plata' | 'Oro' | 'Diamante';
+  tiers: readonly [number, number, number, number];
+  rawValue: number;
   progressCurrent: number;
   progressTarget: number;
+  nextTierCoins: number | null;
+}
+
+export interface WeeklyMission {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  current: number;
+  target: number;
+  completed: boolean;
+  rewardCoins: number;
 }
 
 export interface WeekDayStatus {
@@ -64,6 +82,13 @@ export interface StudentRewardsSummary {
   badges: PassportBadge[];
   earnedBadgesCount: number;
   totalBadgesCount: number;
+  earnedBadgeTiersCount: number;
+  totalBadgeTiersCount: number;
+  weeklyMissions: WeeklyMission[];
+  sessionCoins: number;
+  badgeCoins: number;
+  missionCoins: number;
+  totalEarnedCoins: number;
 }
 
 export interface FamilyGoalProgress {
@@ -146,11 +171,24 @@ export const FAMILY_REWARD_METRIC_OPTIONS: readonly FamilyRewardMetricMeta[] = [
 
 export const EXPLORER_RANKS: readonly ExplorerRank[] = [
   { level: 1, title: 'Starter Explorer', emoji: '🌱', minXp: 0 },
-  { level: 2, title: 'London Walker', emoji: '🚌', minXp: 150 },
-  { level: 3, title: 'Big Ben Scout', emoji: '🕰️', minXp: 400 },
-  { level: 4, title: 'Thames Navigator', emoji: '⛵', minXp: 800 },
-  { level: 5, title: 'Royal Guard', emoji: '💂', minXp: 1400 },
-  { level: 6, title: 'English Master', emoji: '👑', minXp: 2200 },
+  { level: 2, title: 'London Walker', emoji: '🚌', minXp: 200 },
+  { level: 3, title: 'Big Ben Scout', emoji: '🕰️', minXp: 550 },
+  { level: 4, title: 'Thames Navigator', emoji: '⛵', minXp: 1100 },
+  { level: 5, title: 'Tower Challenger', emoji: '🏰', minXp: 1900 },
+  { level: 6, title: 'Royal Guard', emoji: '💂', minXp: 3000 },
+  { level: 7, title: 'Oxford Scholar', emoji: '🎓', minXp: 4500 },
+  { level: 8, title: 'Celtic Knight', emoji: '🛡️', minXp: 6500 },
+  { level: 9, title: 'Crown Champion', emoji: '🏆', minXp: 9000 },
+  { level: 10, title: 'English Legend', emoji: '👑', minXp: 12000 },
+];
+
+export const BADGE_TIER_COINS = [15, 35, 70, 120] as const;
+const TIER_LABELS: readonly PassportBadge['tierLabel'][] = [
+  'Sin sello',
+  'Bronce',
+  'Plata',
+  'Oro',
+  'Diamante',
 ];
 
 const WEEK_LABELS: readonly WeekDayStatus['label'][] = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -167,6 +205,13 @@ export function getMondayStart(date: Date): Date {
   const offset = (copy.getDay() + 6) % 7;
   copy.setDate(copy.getDate() - offset);
   return copy;
+}
+
+function getWeekRotationIndex(mondayKey: string): number {
+  const parts = mondayKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return 0;
+  const utcDays = Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86_400_000);
+  return Math.abs(Math.floor(utcDays / 7));
 }
 
 export function classifyAttemptActivity(
@@ -240,14 +285,21 @@ export function classifyAttemptActivity(
 
 /**
  * Calculates Explorer XP for a completed attempt.
- * Same-day practice repeats beyond the 2nd run receive dampened XP to discourage farming.
+ * Perfect bonus scales by question count; 3rd+ same-day practice repeats are dampened.
  */
 export function calculateAttemptXp(attempt: AttemptRecord, sameDayRepeatIndex = 0): number {
   if (attempt.status !== 'completed') return 0;
 
   const base = attempt.correctCount * 10;
   const completionBonus = attempt.mode === 'exam' && attempt.scorePercent >= 50 ? 25 : 10;
-  const perfectBonus = attempt.scorePercent === 100 && attempt.totalQuestions >= 2 ? 15 : 0;
+  const perfectBonus =
+    attempt.scorePercent === 100 && attempt.totalQuestions >= 8
+      ? 20
+      : attempt.scorePercent === 100 && attempt.totalQuestions >= 5
+        ? 15
+        : attempt.scorePercent === 100 && attempt.totalQuestions >= 2
+          ? 6
+          : 0;
   const mistakeBonus = attempt.mode === 'mistake_review' ? attempt.correctCount * 15 : 0;
 
   const raw = base + completionBonus + perfectBonus + mistakeBonus;
@@ -258,6 +310,176 @@ export function calculateAttemptXp(attempt: AttemptRecord, sameDayRepeatIndex = 
   }
 
   return raw;
+}
+
+/**
+ * Calculates Shop Coins (🪙) earned from a completed attempt.
+ */
+export function calculateAttemptCoins(attempt: AttemptRecord, sameDayRepeatIndex = 0): number {
+  if (attempt.status !== 'completed') return 0;
+
+  const base = attempt.correctCount * 2;
+  const completionBonus = attempt.mode === 'exam' && attempt.scorePercent >= 50 ? 12 : 4;
+  const perfectBonus =
+    attempt.scorePercent === 100 && attempt.totalQuestions >= 5
+      ? 8
+      : attempt.scorePercent === 100 && attempt.totalQuestions >= 2
+        ? 3
+        : 0;
+  const mistakeBonus = attempt.mode === 'mistake_review' ? attempt.correctCount * 2 : 0;
+
+  const raw = base + completionBonus + perfectBonus + mistakeBonus;
+
+  if (attempt.mode === 'practice' && sameDayRepeatIndex >= 2) {
+    const dampened = Math.round(raw * 0.25);
+    return attempt.correctCount > 0 ? Math.max(2, dampened) : dampened;
+  }
+
+  return raw;
+}
+
+function buildTieredBadge(params: {
+  id: string;
+  title: string;
+  description: string;
+  emoji: string;
+  tiers: readonly [number, number, number, number];
+  value: number;
+}): PassportBadge {
+  const { id, title, description, emoji, tiers, value } = params;
+  let tier: BadgeTier = 0;
+  for (let i = 0; i < tiers.length; i++) {
+    if (value >= tiers[i]) {
+      tier = (i + 1) as BadgeTier;
+    }
+  }
+  const nextIndex = (tier < 4 ? tier : 3) as 0 | 1 | 2 | 3;
+  const nextTarget = tiers[nextIndex];
+  return {
+    id,
+    title,
+    description,
+    emoji,
+    earned: tier >= 1,
+    tier,
+    tierLabel: TIER_LABELS[tier],
+    tiers,
+    rawValue: value,
+    progressCurrent: Math.min(nextTarget, value),
+    progressTarget: nextTarget,
+    nextTierCoins: tier < 4 ? BADGE_TIER_COINS[nextIndex] : null,
+  };
+}
+
+interface WeekAccumulator {
+  days: Set<string>;
+  correct: number;
+  listeningCorrect: number;
+  readingCorrect: number;
+  distinctActivities: Set<string>;
+  perfectLongSessions: number;
+  mistakesCorrected: number;
+}
+
+function getOrCreateWeekAcc(map: Map<string, WeekAccumulator>, weekKey: string): WeekAccumulator {
+  let acc = map.get(weekKey);
+  if (!acc) {
+    acc = {
+      days: new Set<string>(),
+      correct: 0,
+      listeningCorrect: 0,
+      readingCorrect: 0,
+      distinctActivities: new Set<string>(),
+      perfectLongSessions: 0,
+      mistakesCorrected: 0,
+    };
+    map.set(weekKey, acc);
+  }
+  return acc;
+}
+
+function buildWeeklyMissions(weekKey: string, acc?: WeekAccumulator): WeeklyMission[] {
+  const daysCount = acc?.days.size ?? 0;
+  const correctCount = acc?.correct ?? 0;
+  const listeningCount = acc?.listeningCorrect ?? 0;
+  const readingCount = acc?.readingCorrect ?? 0;
+  const activitiesCount = acc?.distinctActivities.size ?? 0;
+  const challengeProgress = Math.max(
+    acc && acc.perfectLongSessions >= 1 ? 3 : 0,
+    acc?.mistakesCorrected ?? 0,
+  );
+
+  const slot = getWeekRotationIndex(weekKey) % 4;
+  let rotatingMission: WeeklyMission;
+  if (slot === 0) {
+    rotatingMission = {
+      id: 'weekly_listening',
+      title: 'Oído Entrenado',
+      description: 'Acierta 6 preguntas de Listening esta semana',
+      emoji: '🎧',
+      current: Math.min(6, listeningCount),
+      target: 6,
+      completed: listeningCount >= 6,
+      rewardCoins: 35,
+    };
+  } else if (slot === 1) {
+    rotatingMission = {
+      id: 'weekly_reading',
+      title: 'Club de Lectura',
+      description: 'Acierta 6 preguntas de Reading esta semana',
+      emoji: '📖',
+      current: Math.min(6, readingCount),
+      target: 6,
+      completed: readingCount >= 6,
+      rewardCoins: 35,
+    };
+  } else if (slot === 2) {
+    rotatingMission = {
+      id: 'weekly_variety',
+      title: 'Explorador Variado',
+      description: 'Completa 3 actividades distintas esta semana',
+      emoji: '🧭',
+      current: Math.min(3, activitiesCount),
+      target: 3,
+      completed: activitiesCount >= 3,
+      rewardCoins: 35,
+    };
+  } else {
+    rotatingMission = {
+      id: 'weekly_precision',
+      title: 'Precisión / Repaso',
+      description: 'Corrige 3 errores o haz 1 sesión perfecta (≥ 5 preg.)',
+      emoji: '🎯',
+      current: Math.min(3, challengeProgress),
+      target: 3,
+      completed: challengeProgress >= 3,
+      rewardCoins: 35,
+    };
+  }
+
+  return [
+    {
+      id: 'weekly_days',
+      title: 'Constancia Semanal',
+      description: 'Practica 3 días distintos esta semana',
+      emoji: '📅',
+      current: Math.min(3, daysCount),
+      target: 3,
+      completed: daysCount >= 3,
+      rewardCoins: 30,
+    },
+    {
+      id: 'weekly_correct',
+      title: 'Racha de Aciertos',
+      description: 'Acierta 25 preguntas esta semana',
+      emoji: '✅',
+      current: Math.min(25, correctCount),
+      target: 25,
+      completed: correctCount >= 25,
+      rewardCoins: 30,
+    },
+    rotatingMission,
+  ];
 }
 
 export function computeStudentRewards(
@@ -277,12 +499,13 @@ export function computeStudentRewards(
 
   const repeatCounter = new Map<string, number>();
   let totalXp = 0;
+  let sessionCoins = 0;
 
   const bestStarsByUnit = new Map<string, number>();
   let examStarsSum = 0;
 
   const allPracticeDays = new Set<string>();
-  const daysByWeekStart = new Map<string, Set<string>>();
+  const weekAccumulators = new Map<string, WeekAccumulator>();
   const currentMonday = getMondayStart(now);
   const currentMondayKey = toLocalDateKey(currentMonday);
   const todayKey = toLocalDateKey(now);
@@ -309,6 +532,7 @@ export function computeStudentRewards(
     repeatCounter.set(repeatKey, repeatIdx + 1);
 
     totalXp += calculateAttemptXp(attempt, repeatIdx);
+    sessionCoins += calculateAttemptCoins(attempt, repeatIdx);
     totalCorrectAnswersCount += attempt.correctCount;
 
     const classified = classifyAttemptActivity(attempt, lookup);
@@ -344,12 +568,16 @@ export function computeStudentRewards(
     }
 
     const weekKey = toLocalDateKey(getMondayStart(finishDate));
-    let weekDays = daysByWeekStart.get(weekKey);
-    if (!weekDays) {
-      weekDays = new Set<string>();
-      daysByWeekStart.set(weekKey, weekDays);
+    const weekAcc = getOrCreateWeekAcc(weekAccumulators, weekKey);
+    weekAcc.days.add(dayKey);
+    weekAcc.correct += attempt.correctCount;
+    weekAcc.distinctActivities.add(classified.key);
+    if (attempt.scorePercent === 100 && attempt.totalQuestions >= 5) {
+      weekAcc.perfectLongSessions++;
     }
-    weekDays.add(dayKey);
+    if (attempt.mode === 'mistake_review') {
+      weekAcc.mistakesCorrected += attempt.correctCount;
+    }
 
     if (weekKey === currentMondayKey) {
       weeklyQuestions += attempt.totalQuestions;
@@ -361,9 +589,11 @@ export function computeStudentRewards(
       if (ex) {
         if (ex.type === 'listening_choice' || ex.type === 'listening_dictation') {
           listeningCorrect++;
+          weekAcc.listeningCorrect++;
         }
         if (ex.type === 'reading_comprehension') {
           readingCorrect++;
+          weekAcc.readingCorrect++;
         }
         if (ex.skill === 'irregular_verbs' || ans.unitId === 'bank-irregular-verbs') {
           irregularVerbCorrect++;
@@ -374,9 +604,11 @@ export function computeStudentRewards(
         }
         if (ans.exerciseId.includes('-lc') || ans.exerciseId.includes('-ld')) {
           listeningCorrect++;
+          weekAcc.listeningCorrect++;
         }
         if (ans.exerciseId.includes('-rd')) {
           readingCorrect++;
+          weekAcc.readingCorrect++;
         }
       }
     }
@@ -401,7 +633,8 @@ export function computeStudentRewards(
     ? Math.min(100, Math.round((xpIntoRank / xpForNextRank) * 100))
     : 100;
 
-  const thisWeekDays = daysByWeekStart.get(currentMondayKey) ?? new Set<string>();
+  const thisWeekAcc = weekAccumulators.get(currentMondayKey);
+  const thisWeekDays = thisWeekAcc?.days ?? new Set<string>();
   const weekDaysStatus: WeekDayStatus[] = WEEK_LABELS.map((label, idx) => {
     const d = new Date(
       currentMonday.getFullYear(),
@@ -421,111 +654,123 @@ export function computeStudentRewards(
   const weeklyTargetDays = 3;
 
   let bestDaysInAnyWeek = 0;
-  for (const set of daysByWeekStart.values()) {
-    if (set.size > bestDaysInAnyWeek) bestDaysInAnyWeek = set.size;
+  for (const acc of weekAccumulators.values()) {
+    if (acc.days.size > bestDaysInAnyWeek) bestDaysInAnyWeek = acc.days.size;
   }
 
   const badges: PassportBadge[] = [
-    {
+    buildTieredBadge({
       id: 'first_step',
-      title: 'Primer Paso',
-      description: 'Completa tu primera sesión de inglés.',
+      title: 'Explorador Activo',
+      description: 'Completa rondas de práctica o exámenes.',
       emoji: '🌟',
-      earned: completed.length >= 1,
-      progressCurrent: Math.min(1, completed.length),
-      progressTarget: 1,
-    },
-    {
+      tiers: [1, 10, 25, 60],
+      value: completed.length,
+    }),
+    buildTieredBadge({
       id: 'perfect_score',
       title: '100 % Perfecto',
-      description: 'Completa una sesión sin ni un solo fallo.',
+      description: 'Completa sesiones sin ni un solo fallo.',
       emoji: '💯',
-      earned: perfectSessions >= 1,
-      progressCurrent: Math.min(1, perfectSessions),
-      progressTarget: 1,
-    },
-    {
+      tiers: [1, 5, 15, 30],
+      value: perfectSessions,
+    }),
+    buildTieredBadge({
       id: 'listening_ear',
       title: 'Oído Fino',
-      description: 'Acierta 10 preguntas de Listening.',
+      description: 'Acierta preguntas de Listening.',
       emoji: '🎧',
-      earned: listeningCorrect >= 10,
-      progressCurrent: Math.min(10, listeningCorrect),
-      progressTarget: 10,
-    },
-    {
+      tiers: [10, 35, 80, 150],
+      value: listeningCorrect,
+    }),
+    buildTieredBadge({
       id: 'bookworm',
       title: 'Lector Curioso',
-      description: 'Acierta 10 preguntas de Reading.',
+      description: 'Acierta preguntas de Reading.',
       emoji: '📖',
-      earned: readingCorrect >= 10,
-      progressCurrent: Math.min(10, readingCorrect),
-      progressTarget: 10,
-    },
-    {
+      tiers: [10, 35, 80, 150],
+      value: readingCorrect,
+    }),
+    buildTieredBadge({
       id: 'mistake_hunter',
       title: 'Cazador de Errores',
-      description: 'Corrige 3 fallos en Repasar Errores.',
+      description: 'Corrige fallos en Repasar Errores.',
       emoji: '🛠️',
-      earned: mistakesCorrected >= 3,
-      progressCurrent: Math.min(3, mistakesCorrected),
-      progressTarget: 3,
-    },
-    {
+      tiers: [3, 15, 40, 80],
+      value: mistakesCorrected,
+    }),
+    buildTieredBadge({
       id: 'verb_master',
       title: 'Maestro de Verbos',
-      description: 'Acierta 15 verbos irregulares.',
+      description: 'Acierta verbos irregulares.',
       emoji: '⚡',
-      earned: irregularVerbCorrect >= 15,
-      progressCurrent: Math.min(15, irregularVerbCorrect),
-      progressTarget: 15,
-    },
-    {
+      tiers: [15, 40, 90, 180],
+      value: irregularVerbCorrect,
+    }),
+    buildTieredBadge({
       id: 'weekly_champ',
-      title: 'Constancia Semanal',
-      description: 'Practica 3 días distintos en la misma semana.',
+      title: 'Constancia',
+      description: 'Días distintos practicados (o racha semanal de 3+ días).',
       emoji: '📅',
-      earned: bestDaysInAnyWeek >= 3,
-      progressCurrent: Math.min(3, Math.max(weeklyDaysPracticed, bestDaysInAnyWeek)),
-      progressTarget: 3,
-    },
-    {
+      tiers: [3, 10, 25, 50],
+      value: Math.max(allPracticeDays.size, bestDaysInAnyWeek >= 3 ? 3 : 0),
+    }),
+    buildTieredBadge({
       id: 'exam_hero',
       title: 'Héroe de Examen',
-      description: 'Aprueba un examen asignado con al menos 70 %.',
+      description: 'Aprueba exámenes asignados con al menos 70 %.',
       emoji: '🏆',
-      earned: passedExams >= 1,
-      progressCurrent: Math.min(1, passedExams),
-      progressTarget: 1,
-    },
-    {
+      tiers: [1, 3, 8, 15],
+      value: passedExams,
+    }),
+    buildTieredBadge({
       id: 'star_collector',
       title: 'Cazador de Estrellas',
-      description: 'Consigue 15 estrellas en tus unidades y exámenes.',
+      description: 'Consigue estrellas (★) en unidades y exámenes.',
       emoji: '⭐',
-      earned: totalEarnedStars >= 15,
-      progressCurrent: Math.min(15, totalEarnedStars),
-      progressTarget: 15,
-    },
-    {
+      tiers: [15, 40, 80, 130],
+      value: totalEarnedStars,
+    }),
+    buildTieredBadge({
       id: 'multi_explorer',
       title: 'Explorador Completo',
-      description: 'Practica al menos 5 unidades distintas.',
+      description: 'Practica unidades distintas del currículo.',
       emoji: '🗺️',
-      earned: distinctUnits.size >= 5,
-      progressCurrent: Math.min(5, distinctUnits.size),
-      progressTarget: 5,
-    },
-    {
+      tiers: [5, 12, 24, 38],
+      value: distinctUnits.size,
+    }),
+    buildTieredBadge({
       id: 'all_rounder',
       title: 'Todo Terreno',
-      description: 'Completa al menos 1 actividad de Vocabulario, Gramática, Listening y Reading.',
+      description: 'Acumula actividades distintas (Vocab, Gram, Listening, Reading...).',
       emoji: '🌈',
-      earned: distinctSkillCategories.size >= 4,
-      progressCurrent: distinctSkillCategories.size,
-      progressTarget: 4,
-    },
+      tiers: [4, 15, 35, 70],
+      value: Math.max(
+        distinctActivityKeys.size,
+        distinctSkillCategories.size >= 4 ? 4 : distinctSkillCategories.size,
+      ),
+    }),
   ];
+
+  let badgeCoins = 0;
+  let earnedBadgeTiersCount = 0;
+  for (const b of badges) {
+    earnedBadgeTiersCount += b.tier;
+    for (let i = 0; i < b.tier; i++) {
+      badgeCoins += BADGE_TIER_COINS[i];
+    }
+  }
+
+  let missionCoins = 0;
+  for (const [wKey, acc] of weekAccumulators.entries()) {
+    const missions = buildWeeklyMissions(wKey, acc);
+    for (const m of missions) {
+      if (m.completed) missionCoins += m.rewardCoins;
+    }
+  }
+
+  const weeklyMissions = buildWeeklyMissions(currentMondayKey, thisWeekAcc);
+  const totalEarnedCoins = sessionCoins + badgeCoins + missionCoins;
 
   return {
     totalXp,
@@ -547,6 +792,13 @@ export function computeStudentRewards(
     badges,
     earnedBadgesCount: badges.filter((b) => b.earned).length,
     totalBadgesCount: badges.length,
+    earnedBadgeTiersCount,
+    totalBadgeTiersCount: badges.length * 4,
+    weeklyMissions,
+    sessionCoins,
+    badgeCoins,
+    missionCoins,
+    totalEarnedCoins,
   };
 }
 

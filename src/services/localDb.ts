@@ -4,6 +4,7 @@ import type {
   AttemptRecord,
   CustomExam,
   FamilyRewardGoal,
+  StudentCosmetics,
   StudentMistake,
   StudentProfile,
 } from '../domain/types';
@@ -25,6 +26,7 @@ export interface FamilyCacheSnapshot {
   attempts: AttemptRecord[];
   mistakes: StudentMistake[];
   rewards?: FamilyRewardGoal[];
+  cosmetics?: Record<string, StudentCosmetics>;
   updatedAt: string;
 }
 

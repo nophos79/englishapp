@@ -124,6 +124,74 @@ export function ThemeBackdrop({ themeId }: { themeId: StudentThemeId }) {
           </svg>
         </>
       )}
+
+      {themeId === 'ocean' && (
+        <>
+          <div className="absolute -top-12 right-12 h-56 w-56 rounded-full bg-cyan-300/35 blur-2xl" />
+          <svg
+            viewBox="0 0 1200 180"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 h-32 w-full opacity-20 sm:h-44"
+          >
+            <path d="M0 130 Q180 90 360 130 T720 120 T1080 135 L1200 125 L1200 180 L0 180Z" fill="#0e7490" />
+            <circle cx="140" cy="80" r="10" fill="#67e8f9" />
+            <circle cx="170" cy="52" r="6" fill="#a5f3fc" />
+            <circle cx="960" cy="70" r="12" fill="#67e8f9" />
+            <circle cx="995" cy="40" r="7" fill="#a5f3fc" />
+          </svg>
+        </>
+      )}
+
+      {themeId === 'dino' && (
+        <>
+          <div className="absolute -top-12 left-10 h-56 w-56 rounded-full bg-amber-300/30 blur-2xl" />
+          <svg
+            viewBox="0 0 1200 180"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 h-32 w-full opacity-[0.14] sm:h-44"
+          >
+            <polygon points="150,180 235,45 270,45 355,180" fill="#7c2d12" />
+            <path d="M0 180 Q300 115 620 155 T1200 125 L1200 180 Z" fill="#3f6212" />
+          </svg>
+        </>
+      )}
+
+      {themeId === 'castle' && (
+        <>
+          <div className="absolute -top-12 right-10 h-56 w-56 rounded-full bg-purple-300/30 blur-3xl" />
+          <svg
+            viewBox="0 0 1200 180"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 h-32 w-full opacity-[0.12] sm:h-44"
+          >
+            <rect x="850" y="65" width="46" height="115" fill="#4c1d95" />
+            <polygon points="873,28 845,65 901,65" fill="#be123c" />
+            <rect x="896" y="95" width="110" height="85" fill="#5b21b6" />
+            <rect x="1006" y="55" width="48" height="125" fill="#4c1d95" />
+            <polygon points="1030,18 1000,55 1060,55" fill="#be123c" />
+            <rect x="0" y="155" width="1200" height="25" fill="#312e81" />
+          </svg>
+        </>
+      )}
+
+      {themeId === 'aurora' && (
+        <>
+          <div className="absolute -top-20 left-1/4 h-72 w-96 rounded-full bg-emerald-500/20 blur-3xl" />
+          <div className="absolute -bottom-12 right-10 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />
+          <svg
+            viewBox="0 0 1000 700"
+            preserveAspectRatio="xMidYMid slice"
+            className="h-full w-full opacity-70"
+          >
+            <path d="M0 180 Q280 90 540 175 T1000 130" fill="none" stroke="#34d399" strokeWidth="26" opacity="0.22" />
+            <path d="M0 240 Q320 150 620 220 T1000 180" fill="none" stroke="#22d3ee" strokeWidth="18" opacity="0.2" />
+            <circle cx="130" cy="95" r="2" fill="#ffffff" />
+            <circle cx="310" cy="70" r="1.8" fill="#a7f3d0" />
+            <circle cx="670" cy="85" r="2.2" fill="#ffffff" />
+            <circle cx="880" cy="140" r="2" fill="#a5f3fc" />
+          </svg>
+        </>
+      )}
     </div>
   );
 }
@@ -151,7 +219,15 @@ export function ThemeSceneBanner({
         ? 'from-blue-950 via-blue-800 to-rose-600'
         : themeId === 'jungle'
           ? 'from-emerald-900 via-emerald-700 to-lime-500'
-          : 'from-slate-950 via-indigo-900 to-fuchsia-800';
+          : themeId === 'ocean'
+            ? 'from-cyan-900 via-sky-600 to-teal-500'
+            : themeId === 'dino'
+              ? 'from-emerald-900 via-lime-700 to-amber-500'
+              : themeId === 'castle'
+                ? 'from-slate-900 via-purple-800 to-amber-600'
+                : themeId === 'aurora'
+                  ? 'from-slate-950 via-teal-900 to-emerald-700'
+                  : 'from-slate-950 via-indigo-900 to-fuchsia-800';
 
   return (
     <div
@@ -285,6 +361,84 @@ export function ThemeSceneBanner({
               <polygon points="10,6 17,17 9,16" fill="#ef4444" />
               <polygon points="-6,16 0,30 6,16" fill="#fbbf24" />
             </g>
+          </>
+        )}
+
+        {themeId === 'ocean' && (
+          <>
+            {/* Bubbles */}
+            <circle cx="385" cy="36" r="5" fill="#e0f2fe" opacity="0.65" />
+            <circle cx="400" cy="22" r="3" fill="#e0f2fe" opacity="0.6" />
+            <circle cx="565" cy="28" r="6" fill="#e0f2fe" opacity="0.65" />
+            {/* Yellow Submarine */}
+            <g transform="translate(455, 58)">
+              <rect x="0" y="0" width="66" height="28" rx="14" fill="#facc15" />
+              <rect x="24" y="-12" width="14" height="14" rx="4" fill="#facc15" />
+              <rect x="30" y="-20" width="4" height="10" fill="#fef08a" />
+              <circle cx="18" cy="14" r="5" fill="#38bdf8" stroke="#ffffff" strokeWidth="2" />
+              <circle cx="36" cy="14" r="5" fill="#38bdf8" stroke="#ffffff" strokeWidth="2" />
+              <circle cx="52" cy="14" r="5" fill="#38bdf8" stroke="#ffffff" strokeWidth="2" />
+            </g>
+            {/* Friendly Fish */}
+            <g transform="translate(565, 62)">
+              <ellipse cx="14" cy="10" rx="12" ry="8" fill="#fb7185" />
+              <polygon points="24,10 34,3 34,17" fill="#fda4af" />
+              <circle cx="9" cy="8" r="2" fill="#0f172a" />
+            </g>
+            {/* Coral Reef */}
+            <path d="M330 120 Q430 85 530 110 T640 95 L640 120 Z" fill="#0f766e" opacity="0.65" />
+          </>
+        )}
+
+        {themeId === 'dino' && (
+          <>
+            {/* Volcano */}
+            <polygon points="520,120 555,44 575,44 610,120" fill="#78350f" />
+            <polygon points="555,44 565,56 575,44" fill="#f97316" />
+            <circle cx="565" cy="24" r="10" fill="#fef08a" opacity="0.4" />
+            {/* Brontosaurus silhouette */}
+            <g transform="translate(415, 58)">
+              <ellipse cx="26" cy="34" rx="22" ry="13" fill="#15803d" />
+              <path d="M12 30 Q6 8 18 2" fill="none" stroke="#15803d" strokeWidth="8" strokeLinecap="round" />
+              <circle cx="20" cy="2" r="6" fill="#15803d" />
+              <path d="M44 36 Q66 42 74 34" fill="none" stroke="#15803d" strokeWidth="6" strokeLinecap="round" />
+              <rect x="14" y="42" width="7" height="16" rx="3" fill="#166534" />
+              <rect x="33" y="42" width="7" height="16" rx="3" fill="#166534" />
+            </g>
+            <path d="M300 120 Q450 92 640 112 L640 120 Z" fill="#3f6212" opacity="0.7" />
+          </>
+        )}
+
+        {themeId === 'castle' && (
+          <>
+            {/* Moon / Stars */}
+            <circle cx="385" cy="26" r="12" fill="#fde047" opacity="0.85" />
+            <circle cx="440" cy="18" r="2" fill="#ffffff" opacity="0.7" />
+            {/* Medieval Castle */}
+            <rect x="462" y="44" width="26" height="76" fill="#334155" />
+            <polygon points="475,18 458,44 492,44" fill="#e11d48" />
+            <rect x="488" y="64" width="68" height="56" fill="#475569" />
+            <rect x="514" y="84" width="16" height="36" rx="8" fill="#fbbf24" />
+            <rect x="556" y="44" width="26" height="76" fill="#334155" />
+            <polygon points="569,18 552,44 586,44" fill="#e11d48" />
+            <rect x="502" y="48" width="14" height="16" fill="#1e293b" />
+            <rect x="528" y="48" width="14" height="16" fill="#1e293b" />
+          </>
+        )}
+
+        {themeId === 'aurora' && (
+          <>
+            {/* Aurora ribbons */}
+            <path d="M320 52 Q430 16 540 50 T640 32" fill="none" stroke="#34d399" strokeWidth="14" opacity="0.45" />
+            <path d="M350 70 Q460 36 565 66 T640 52" fill="none" stroke="#22d3ee" strokeWidth="10" opacity="0.4" />
+            {/* Stars */}
+            <circle cx="395" cy="20" r="2" fill="#ffffff" />
+            <circle cx="515" cy="16" r="2.2" fill="#a7f3d0" />
+            <circle cx="605" cy="24" r="1.8" fill="#ffffff" />
+            {/* Snowy Pine Mountains */}
+            <polygon points="430,120 468,68 506,120" fill="#064e3b" />
+            <polygon points="490,120 538,54 586,120" fill="#065f46" />
+            <polygon points="565,120 604,72 640,120" fill="#047857" />
           </>
         )}
       </svg>

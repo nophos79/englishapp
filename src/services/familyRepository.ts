@@ -7,9 +7,15 @@ import type {
   FamilyRewardMetric,
   FamilyRewardStatus,
   SkillFocus,
+  StudentCosmetics,
   StudentMistake,
   StudentProfile,
 } from '../domain/types';
+import {
+  getStoredStudentThemeId,
+  setStoredStudentThemeId,
+  type StudentThemeId,
+} from '../components/ui/Avatars';
 
 function isMissingTableError(error: { code?: string; message?: string } | null | undefined): boolean {
   if (!error) return false;
@@ -140,6 +146,7 @@ async function ensureSnapshot(): Promise<FamilyCacheSnapshot> {
     attempts: [],
     mistakes: [],
     rewards: [],
+    cosmetics: {},
     updatedAt: new Date().toISOString(),
   };
   await writeFamilySnapshot(fresh);
@@ -160,7 +167,7 @@ export const familyRepository = {
     // Push pending offline items first so remote reflects latest attempts
     await this.flushSyncOutbox();
 
-    const [studentsRes, accessRes, examsRes, attemptsRes, mistakesRes, rewardsRes] =
+    const [studentsRes, accessRes, examsRes, attemptsRes, mistakesRes, rewardsRes, cosmeticsRes] =
       await Promise.all([
         supabase.from('student_profiles').select('*').order('created_at', { ascending: true }),
         supabase.from('student_unit_access').select('*'),
@@ -168,6 +175,7 @@ export const familyRepository = {
         supabase.from('attempt_records').select('*').order('finished_at', { ascending: false }),
         supabase.from('student_mistakes').select('*'),
         supabase.from('family_rewards').select('*').order('created_at', { ascending: false }),
+        supabase.from('student_cosmetics').select('*'),
       ]);
 
     const students: StudentProfile[] = (studentsRes.data ?? []).map((row) => ({
@@ -251,6 +259,22 @@ export const familyRepository = {
           ? (snap.rewards ?? [])
           : (snap.rewards ?? []);
 
+    const cosmetics: Record<string, StudentCosmetics> = { ...(snap.cosmetics ?? {}) };
+    if (!cosmeticsRes.error && cosmeticsRes.data) {
+      for (const row of cosmeticsRes.data) {
+        const entry: StudentCosmetics = {
+          studentId: row.student_id,
+          ownedItems: Array.isArray(row.owned_items) ? row.owned_items : [],
+          equippedTheme: row.equipped_theme || 'sky',
+          equippedFrame: row.equipped_frame || 'classic',
+          equippedTitle: row.equipped_title ?? null,
+          updatedAt: row.updated_at,
+        };
+        cosmetics[row.student_id] = entry;
+        setStoredStudentThemeId(row.student_id, entry.equippedTheme as StudentThemeId);
+      }
+    }
+
     const nextSnap: FamilyCacheSnapshot = {
       key: 'snapshot',
       familyId,
@@ -261,6 +285,7 @@ export const familyRepository = {
       attempts,
       mistakes,
       rewards,
+      cosmetics,
       updatedAt: new Date().toISOString(),
     };
     await writeFamilySnapshot(nextSnap);
@@ -383,6 +408,98 @@ export const familyRepository = {
     snap.students = snap.students.map((s) => (s.id === studentId ? { ...s, avatarId } : s));
     snap.updatedAt = new Date().toISOString();
     await writeFamilySnapshot(snap);
+  },
+
+  async getStudentCosmetics(studentId: string): Promise<StudentCosmetics> {
+    const snap = await ensureSnapshot();
+    const existing = snap.cosmetics?.[studentId];
+    if (existing) return existing;
+    return {
+      studentId,
+      ownedItems: [],
+      equippedTheme: getStoredStudentThemeId(studentId),
+      equippedFrame: 'classic',
+      equippedTitle: null,
+      updatedAt: snap.updatedAt,
+    };
+  },
+
+  async listAllCosmetics(): Promise<Record<string, StudentCosmetics>> {
+    const snap = await ensureSnapshot();
+    return snap.cosmetics ?? {};
+  },
+
+  async saveStudentCosmetics(
+    studentId: string,
+    patch: Partial<Omit<StudentCosmetics, 'studentId' | 'updatedAt'>>,
+  ): Promise<StudentCosmetics> {
+    const snap = await ensureSnapshot();
+    const prev = snap.cosmetics?.[studentId] ?? {
+      studentId,
+      ownedItems: [],
+      equippedTheme: getStoredStudentThemeId(studentId),
+      equippedFrame: 'classic',
+      equippedTitle: null,
+      updatedAt: new Date().toISOString(),
+    };
+    const now = new Date().toISOString();
+    const next: StudentCosmetics = {
+      ...prev,
+      ...patch,
+      studentId,
+      ownedItems: patch.ownedItems ? [...new Set(patch.ownedItems)] : prev.ownedItems,
+      updatedAt: now,
+    };
+
+    snap.cosmetics = { ...(snap.cosmetics ?? {}), [studentId]: next };
+    snap.updatedAt = now;
+    await writeFamilySnapshot(snap);
+    setStoredStudentThemeId(studentId, next.equippedTheme as StudentThemeId);
+
+    if (isSupabaseConfigured && supabase && isOnline()) {
+      const { error } = await supabase.from('student_cosmetics').upsert({
+        student_id: studentId,
+        family_id: snap.familyId,
+        owned_items: next.ownedItems,
+        equipped_theme: next.equippedTheme,
+        equipped_frame: next.equippedFrame,
+        equipped_title: next.equippedTitle,
+        updated_at: now,
+      });
+      if (error && !isMissingTableError(error)) {
+        throw new Error(error.message);
+      }
+    }
+
+    return next;
+  },
+
+  async purchaseCosmeticItem(
+    studentId: string,
+    itemKey: string,
+    availableCoins: number,
+    price: number,
+    autoEquip?: { avatarId?: string; themeId?: string; frameId?: string; titleId?: string },
+  ): Promise<StudentCosmetics> {
+    const current = await this.getStudentCosmetics(studentId);
+    const alreadyOwned = current.ownedItems.includes(itemKey);
+
+    if (!alreadyOwned && availableCoins < price) {
+      throw new Error(`Te faltan ${price - availableCoins} monedas para desbloquear este objeto.`);
+    }
+
+    const patch: Partial<Omit<StudentCosmetics, 'studentId' | 'updatedAt'>> = {
+      ownedItems: alreadyOwned ? current.ownedItems : [...current.ownedItems, itemKey],
+    };
+    if (autoEquip?.themeId !== undefined) patch.equippedTheme = autoEquip.themeId;
+    if (autoEquip?.frameId !== undefined) patch.equippedFrame = autoEquip.frameId;
+    if (autoEquip?.titleId !== undefined) patch.equippedTitle = autoEquip.titleId;
+
+    const updated = await this.saveStudentCosmetics(studentId, patch);
+    if (autoEquip?.avatarId) {
+      await this.updateStudentAvatar(studentId, autoEquip.avatarId);
+    }
+    return updated;
   },
 
   async listFamilyRewards(studentId: string): Promise<FamilyRewardGoal[]> {
@@ -783,6 +900,9 @@ export const familyRepository = {
     snap.mistakes = snap.mistakes.filter((m) => m.studentId !== studentId);
     snap.exams = snap.exams.filter((e) => e.studentId !== studentId);
     snap.rewards = (snap.rewards ?? []).filter((r) => r.studentId !== studentId);
+    if (snap.cosmetics) {
+      delete snap.cosmetics[studentId];
+    }
     snap.updatedAt = new Date().toISOString();
     await writeFamilySnapshot(snap);
   },
@@ -806,6 +926,9 @@ export const familyRepository = {
     snap.mistakes = snap.mistakes.filter((m) => m.studentId !== studentId);
     snap.exams = snap.exams.filter((e) => e.studentId !== studentId);
     snap.rewards = (snap.rewards ?? []).filter((r) => r.studentId !== studentId);
+    if (snap.cosmetics) {
+      delete snap.cosmetics[studentId];
+    }
     snap.updatedAt = new Date().toISOString();
     await writeFamilySnapshot(snap);
   },

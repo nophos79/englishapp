@@ -8,7 +8,7 @@ import {
   getIrregularVerbExercises,
   getUnitById,
 } from '../../data/curriculum';
-import { calculateAttemptXp, toLocalDateKey } from '../../domain/rewardsEngine';
+import { calculateAttemptCoins, calculateAttemptXp, toLocalDateKey } from '../../domain/rewardsEngine';
 import {
   advancePracticeQuestion,
   buildAttemptRecord,
@@ -42,6 +42,7 @@ export function PracticeSessionPage() {
   const [title, setTitle] = useState('Sesión de práctica');
   const [saved, setSaved] = useState(false);
   const [earnedXp, setEarnedXp] = useState<number | null>(null);
+  const [earnedCoins, setEarnedCoins] = useState<number | null>(null);
   const [showExitDialog, setShowExitDialog] = useState(false);
 
   const activeStudentId = activeStudent?.id;
@@ -131,6 +132,7 @@ export function PracticeSessionPage() {
         setCurrentInput('');
         setSaved(false);
         setEarnedXp(null);
+        setEarnedCoins(null);
       }
     }
 
@@ -192,6 +194,7 @@ export function PracticeSessionPage() {
 
       await familyRepository.recordAttempt(attempt);
       setEarnedXp(calculateAttemptXp(attempt, sameDayRepeats));
+      setEarnedCoins(calculateAttemptCoins(attempt, sameDayRepeats));
 
       const missed = answersDetail
         .filter((a) => !a.isCorrect)
@@ -291,24 +294,24 @@ export function PracticeSessionPage() {
     const correctCount = session.questions.filter((q) => q.evaluation?.isCorrect).length;
     const pct = Math.round((correctCount / session.questions.length) * 100);
     const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
-    const displayXp =
-      earnedXp ??
-      calculateAttemptXp({
-        id: 'preview',
-        familyId: activeStudent.familyId,
-        studentId: activeStudent.id,
-        mode: session.mode,
-        unitId: unitId ?? null,
-        status: 'completed',
-        totalQuestions: session.questions.length,
-        correctCount,
-        scorePercent: pct,
-        stars: stars as 0 | 1 | 2 | 3,
-        startedAt: session.startedAt,
-        finishedAt: session.startedAt,
-        durationSeconds: 0,
-        answersDetail: [],
-      });
+    const previewAttempt = {
+      id: 'preview',
+      familyId: activeStudent.familyId,
+      studentId: activeStudent.id,
+      mode: session.mode,
+      unitId: unitId ?? null,
+      status: 'completed' as const,
+      totalQuestions: session.questions.length,
+      correctCount,
+      scorePercent: pct,
+      stars: stars as 0 | 1 | 2 | 3,
+      startedAt: session.startedAt,
+      finishedAt: session.startedAt,
+      durationSeconds: 0,
+      answersDetail: [],
+    };
+    const displayXp = earnedXp ?? calculateAttemptXp(previewAttempt);
+    const displayCoins = earnedCoins ?? calculateAttemptCoins(previewAttempt);
 
     return (
       <div
@@ -333,8 +336,13 @@ export function PracticeSessionPage() {
           </p>
           <p className="mt-1 text-sm font-bold text-slate-600">{pct}% de aciertos</p>
 
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-1 text-sm font-black text-amber-800">
-            ⚡ +{displayXp} XP de Explorador
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-1 text-sm font-black text-amber-800">
+              ⚡ +{displayXp} XP de Explorador
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-yellow-100 px-3.5 py-1 text-sm font-black text-yellow-900 ring-1 ring-yellow-300">
+              🪙 +{displayCoins} Monedas
+            </span>
           </div>
 
           <div className="mt-6 flex flex-col gap-2.5">
@@ -350,6 +358,7 @@ export function PracticeSessionPage() {
                 setCurrentInput('');
                 setSaved(false);
                 setEarnedXp(null);
+                setEarnedCoins(null);
               }}
               className="touch-target inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-700 py-3 font-bold text-white hover:bg-blue-800"
             >

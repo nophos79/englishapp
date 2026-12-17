@@ -191,3 +191,12 @@ export interface FamilyRewardGoal {
   claimedAt?: string | null;
   redeemedAt?: string | null;
 }
+
+export interface StudentCosmetics {
+  studentId: string;
+  ownedItems: string[];
+  equippedTheme: string;
+  equippedFrame: string;
+  equippedTitle: string | null;
+  updatedAt: string;
+}
