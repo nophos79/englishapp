@@ -49,6 +49,16 @@ export function AvatarBadge({
           👑
         </span>
       )}
+      {frame.id === 'diamond' && (
+        <span aria-hidden="true" className={`pointer-events-none absolute ${sz.crown} drop-shadow-xs`}>
+          💎
+        </span>
+      )}
+      {frame.id === 'mythic' && (
+        <span aria-hidden="true" className={`pointer-events-none absolute ${sz.crown} drop-shadow-xs`}>
+          ✨
+        </span>
+      )}
     </div>
   );
 }

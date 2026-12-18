@@ -19,6 +19,7 @@ import {
   ALL_AVATARS,
   AVATAR_FRAMES,
   computeSpentCoins,
+  getShopRarity,
   getStudentTheme,
   getStudentTitle,
   isItemOwned,
@@ -681,6 +682,8 @@ export function StudentRewardsPage() {
                     const isCurrent = activeStudent.avatarId === av.id;
                     const canAfford = availableCoins >= av.price;
                     const busy = busyKey === key;
+                    const rarity = getShopRarity(av.price);
+                    const missing = Math.max(0, av.price - availableCoins);
 
                     return (
                       <button
@@ -688,16 +691,23 @@ export function StudentRewardsPage() {
                         type="button"
                         disabled={busy || isCurrent || (!owned && !canAfford)}
                         onClick={() => void handleAvatarAction(av.id, av.label, av.price)}
-                        className={`btn-duo flex flex-col items-center justify-center p-3 text-center ${
+                        className={`btn-duo relative flex flex-col items-center justify-center p-3 text-center ${
                           isCurrent
                             ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-900'
                             : owned
                               ? 'btn-duo-white hover:border-sky-400'
                               : canAfford
                                 ? 'border-2 border-amber-300 bg-amber-50/70 hover:border-amber-500'
-                                : 'border-2 border-slate-200 bg-slate-100 text-slate-400 opacity-75'
+                                : 'border-2 border-slate-200 bg-slate-100 text-slate-400 opacity-85'
                         }`}
                       >
+                        {av.price > 0 && (
+                          <span
+                            className={`mb-1.5 rounded-full px-2 py-0.5 text-[10px] font-black ${rarity.pillClass}`}
+                          >
+                            {rarity.label}
+                          </span>
+                        )}
                         <AvatarBadge
                           avatarId={av.id}
                           frameId={currentFrameId}
@@ -711,9 +721,14 @@ export function StudentRewardsPage() {
                           ) : owned ? (
                             <span className="text-sky-700">Equipar</span>
                           ) : canAfford ? (
-                            <span className="text-amber-800">Comprar · {av.price} 🪙</span>
+                            <span className="text-amber-800">
+                              Comprar · {av.price.toLocaleString('es-ES')} 🪙
+                            </span>
                           ) : (
-                            <span className="text-slate-500">{av.price} 🪙</span>
+                            <span className="text-slate-500">
+                              {av.price.toLocaleString('es-ES')} 🪙 · Faltan{' '}
+                              {missing.toLocaleString('es-ES')}
+                            </span>
                           )}
                         </span>
                       </button>
@@ -737,6 +752,8 @@ export function StudentRewardsPage() {
                     const isCurrent = currentThemeId === t.id;
                     const canAfford = availableCoins >= t.price;
                     const busy = busyKey === key;
+                    const rarity = getShopRarity(t.price);
+                    const missing = Math.max(0, t.price - availableCoins);
 
                     return (
                       <button
@@ -751,7 +768,7 @@ export function StudentRewardsPage() {
                               ? 'btn-duo-white hover:border-sky-300'
                               : canAfford
                                 ? 'border-2 border-amber-300 bg-amber-50/50 hover:border-amber-500'
-                                : 'border-2 border-slate-200 bg-slate-100 opacity-75'
+                                : 'border-2 border-slate-200 bg-slate-100 opacity-85'
                         }`}
                       >
                         <div className={!owned && !canAfford ? 'w-full grayscale-[45%]' : 'w-full'}>
@@ -759,9 +776,18 @@ export function StudentRewardsPage() {
                         </div>
                         <div className="flex w-full items-center justify-between gap-2 px-1">
                           <div className="min-w-0">
-                            <p className="text-sm font-black text-slate-900">
-                              {t.emoji} {t.label}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-sm font-black text-slate-900">
+                                {t.emoji} {t.label}
+                              </p>
+                              {t.price > 0 && (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-black ${rarity.pillClass}`}
+                                >
+                                  {rarity.label}
+                                </span>
+                              )}
+                            </div>
                             <p className="truncate text-xs font-bold text-slate-500">{t.tagline}</p>
                           </div>
                           <span
@@ -779,7 +805,9 @@ export function StudentRewardsPage() {
                               ? 'Activo ✓'
                               : owned
                                 ? 'Activar'
-                                : `${t.price} 🪙`}
+                                : canAfford
+                                  ? `${t.price.toLocaleString('es-ES')} 🪙`
+                                  : `${t.price.toLocaleString('es-ES')} 🪙 · Faltan ${missing.toLocaleString('es-ES')}`}
                           </span>
                         </div>
                       </button>
@@ -803,6 +831,8 @@ export function StudentRewardsPage() {
                     const isCurrent = currentFrameId === frame.id;
                     const canAfford = availableCoins >= frame.price;
                     const busy = busyKey === key;
+                    const rarity = getShopRarity(frame.price);
+                    const missing = Math.max(0, frame.price - availableCoins);
 
                     return (
                       <button
@@ -817,9 +847,16 @@ export function StudentRewardsPage() {
                               ? 'btn-duo-white hover:border-sky-400'
                               : canAfford
                                 ? 'border-2 border-amber-300 bg-amber-50/70 hover:border-amber-500'
-                                : 'border-2 border-slate-200 bg-slate-100 opacity-75'
+                                : 'border-2 border-slate-200 bg-slate-100 opacity-85'
                         }`}
                       >
+                        {frame.price > 0 && (
+                          <span
+                            className={`mb-1.5 rounded-full px-2 py-0.5 text-[10px] font-black ${rarity.pillClass}`}
+                          >
+                            {rarity.label}
+                          </span>
+                        )}
                         <AvatarBadge
                           avatarId={activeStudent.avatarId}
                           frameId={frame.id}
@@ -835,9 +872,14 @@ export function StudentRewardsPage() {
                           ) : owned ? (
                             <span className="text-sky-700">Equipar</span>
                           ) : canAfford ? (
-                            <span className="text-amber-800">Comprar · {frame.price} 🪙</span>
+                            <span className="text-amber-800">
+                              Comprar · {frame.price.toLocaleString('es-ES')} 🪙
+                            </span>
                           ) : (
-                            <span className="text-slate-500">{frame.price} 🪙</span>
+                            <span className="text-slate-500">
+                              {frame.price.toLocaleString('es-ES')} 🪙 · Faltan{' '}
+                              {missing.toLocaleString('es-ES')}
+                            </span>
                           )}
                         </span>
                       </button>
@@ -875,6 +917,8 @@ export function StudentRewardsPage() {
                     const isCurrent = cosmetics?.equippedTitle === t.id;
                     const canAfford = availableCoins >= t.price;
                     const busy = busyKey === key;
+                    const rarity = getShopRarity(t.price);
+                    const missing = Math.max(0, t.price - availableCoins);
 
                     return (
                       <button
@@ -889,23 +933,35 @@ export function StudentRewardsPage() {
                               ? 'btn-duo-white hover:border-sky-400'
                               : canAfford
                                 ? 'border-2 border-amber-300 bg-amber-50/70 hover:border-amber-500'
-                                : 'border-2 border-slate-200 bg-slate-100 opacity-75'
+                                : 'border-2 border-slate-200 bg-slate-100 opacity-85'
                         }`}
                       >
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black ${t.badgeClass}`}
-                        >
-                          {t.emoji} {t.label}
-                        </span>
-                        <span className="text-xs font-black">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black ${t.badgeClass}`}
+                          >
+                            {t.emoji} {t.label}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-black ${rarity.pillClass}`}
+                          >
+                            {rarity.label}
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-xs font-black">
                           {isCurrent ? (
                             <span className="text-emerald-700">Equipado ✓</span>
                           ) : owned ? (
                             <span className="text-sky-700">Equipar</span>
                           ) : canAfford ? (
-                            <span className="text-amber-800">Comprar · {t.price} 🪙</span>
+                            <span className="text-amber-800">
+                              Comprar · {t.price.toLocaleString('es-ES')} 🪙
+                            </span>
                           ) : (
-                            <span className="text-slate-500">{t.price} 🪙</span>
+                            <span className="text-slate-500">
+                              {t.price.toLocaleString('es-ES')} 🪙 · Faltan{' '}
+                              {missing.toLocaleString('es-ES')}
+                            </span>
                           )}
                         </span>
                       </button>

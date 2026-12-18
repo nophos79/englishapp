@@ -192,6 +192,53 @@ export function ThemeBackdrop({ themeId }: { themeId: StudentThemeId }) {
           </svg>
         </>
       )}
+
+      {themeId === 'savannah' && (
+        <>
+          <div className="absolute -top-12 right-12 h-56 w-56 rounded-full bg-amber-300/40 blur-2xl" />
+          <svg
+            viewBox="0 0 1200 180"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 h-32 w-full opacity-[0.14] sm:h-44"
+          >
+            <path d="M0 155 Q300 125 620 150 T1200 135 L1200 180 L0 180Z" fill="#92400e" />
+            <rect x="920" y="75" width="14" height="80" fill="#78350f" />
+            <ellipse cx="927" cy="70" rx="75" ry="18" fill="#78350f" />
+          </svg>
+        </>
+      )}
+
+      {themeId === 'candy' && (
+        <>
+          <div className="absolute -top-12 left-10 h-56 w-56 rounded-full bg-pink-300/35 blur-2xl" />
+          <div className="absolute bottom-8 right-10 h-52 w-52 rounded-full bg-rose-300/30 blur-2xl" />
+        </>
+      )}
+
+      {themeId === 'volcano' && (
+        <>
+          <div className="absolute -top-16 right-10 h-64 w-64 rounded-full bg-orange-500/20 blur-3xl" />
+          <div className="absolute bottom-0 left-1/4 h-64 w-96 rounded-full bg-red-600/20 blur-3xl" />
+        </>
+      )}
+
+      {themeId === 'royal_palace' && (
+        <>
+          <div className="absolute -top-14 right-10 h-64 w-64 rounded-full bg-amber-300/35 blur-3xl" />
+          <svg
+            viewBox="0 0 1200 180"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 h-32 w-full opacity-[0.13] sm:h-44"
+          >
+            <rect x="860" y="65" width="38" height="115" fill="#92400e" />
+            <path d="M860 65 Q879 25 898 65Z" fill="#b91c1c" />
+            <rect x="898" y="85" width="94" height="95" fill="#b45309" />
+            <path d="M915 85 Q945 35 975 85Z" fill="#f59e0b" />
+            <rect x="992" y="65" width="38" height="115" fill="#92400e" />
+            <path d="M992 65 Q1011 25 1030 65Z" fill="#b91c1c" />
+          </svg>
+        </>
+      )}
     </div>
   );
 }
@@ -219,15 +266,23 @@ export function ThemeSceneBanner({
         ? 'from-blue-950 via-blue-800 to-rose-600'
         : themeId === 'jungle'
           ? 'from-emerald-900 via-emerald-700 to-lime-500'
-          : themeId === 'ocean'
-            ? 'from-cyan-900 via-sky-600 to-teal-500'
-            : themeId === 'dino'
-              ? 'from-emerald-900 via-lime-700 to-amber-500'
-              : themeId === 'castle'
-                ? 'from-slate-900 via-purple-800 to-amber-600'
-                : themeId === 'aurora'
-                  ? 'from-slate-950 via-teal-900 to-emerald-700'
-                  : 'from-slate-950 via-indigo-900 to-fuchsia-800';
+          : themeId === 'savannah'
+            ? 'from-amber-700 via-orange-500 to-yellow-500'
+            : themeId === 'ocean'
+              ? 'from-cyan-900 via-sky-600 to-teal-500'
+              : themeId === 'candy'
+                ? 'from-pink-600 via-rose-400 to-amber-300'
+                : themeId === 'dino'
+                  ? 'from-emerald-900 via-lime-700 to-amber-500'
+                  : themeId === 'volcano'
+                    ? 'from-stone-950 via-red-800 to-orange-600'
+                    : themeId === 'castle'
+                      ? 'from-slate-900 via-purple-800 to-amber-600'
+                      : themeId === 'aurora'
+                        ? 'from-slate-950 via-teal-900 to-emerald-700'
+                        : themeId === 'royal_palace'
+                          ? 'from-amber-800 via-yellow-600 to-rose-700'
+                          : 'from-slate-950 via-indigo-900 to-fuchsia-800';
 
   return (
     <div
@@ -439,6 +494,65 @@ export function ThemeSceneBanner({
             <polygon points="430,120 468,68 506,120" fill="#064e3b" />
             <polygon points="490,120 538,54 586,120" fill="#065f46" />
             <polygon points="565,120 604,72 640,120" fill="#047857" />
+          </>
+        )}
+
+        {themeId === 'savannah' && (
+          <>
+            <circle cx="545" cy="48" r="26" fill="#fde047" opacity="0.9" />
+            <rect x="442" y="54" width="10" height="60" fill="#78350f" />
+            <ellipse cx="447" cy="52" rx="44" ry="12" fill="#4d7c0f" />
+            {/* Giraffe silhouette */}
+            <g transform="translate(555, 48)">
+              <rect x="6" y="34" width="22" height="14" rx="6" fill="#d97706" />
+              <rect x="20" y="6" width="7" height="32" rx="3" fill="#d97706" />
+              <circle cx="24" cy="6" r="5" fill="#d97706" />
+              <rect x="8" y="46" width="4" height="22" fill="#b45309" />
+              <rect x="22" y="46" width="4" height="22" fill="#b45309" />
+            </g>
+            <path d="M290 120 Q460 95 640 112 L640 120 Z" fill="#92400e" opacity="0.55" />
+          </>
+        )}
+
+        {themeId === 'candy' && (
+          <>
+            <circle cx="430" cy="36" r="14" fill="#ffffff" opacity="0.7" />
+            <circle cx="450" cy="30" r="17" fill="#ffffff" opacity="0.75" />
+            <rect x="424" y="36" width="40" height="14" rx="7" fill="#ffffff" opacity="0.75" />
+            {/* Lollipops */}
+            <rect x="520" y="52" width="5" height="60" fill="#ffffff" />
+            <circle cx="522" cy="46" r="16" fill="#ec4899" stroke="#fbcfe8" strokeWidth="4" />
+            <rect x="572" y="62" width="5" height="50" fill="#ffffff" />
+            <circle cx="574" cy="56" r="13" fill="#38bdf8" stroke="#fde047" strokeWidth="4" />
+            <path d="M300 120 Q450 86 640 110 L640 120 Z" fill="#f472b6" opacity="0.65" />
+          </>
+        )}
+
+        {themeId === 'volcano' && (
+          <>
+            <polygon points="465,120 515,34 545,34 595,120" fill="#292524" />
+            <polygon points="515,34 530,52 545,34" fill="#f97316" />
+            <path d="M528 38 Q536 65 524 95" fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" />
+            <circle cx="515" cy="18" r="3" fill="#fbbf24" />
+            <circle cx="545" cy="14" r="2.5" fill="#fb923c" />
+            <circle cx="530" cy="24" r="2" fill="#fde047" />
+            <path d="M300 120 Q440 94 640 112 L640 120 Z" fill="#7c2d12" opacity="0.7" />
+          </>
+        )}
+
+        {themeId === 'royal_palace' && (
+          <>
+            <circle cx="388" cy="26" r="3" fill="#fef08a" />
+            <circle cx="420" cy="16" r="2" fill="#ffffff" />
+            <circle cx="592" cy="22" r="3" fill="#fef08a" />
+            {/* Palace domes */}
+            <rect x="458" y="54" width="24" height="66" fill="#78350f" />
+            <path d="M456 54 Q470 24 484 54Z" fill="#ef4444" />
+            <rect x="482" y="68" width="76" height="52" fill="#92400e" />
+            <path d="M494 68 Q520 22 546 68Z" fill="#facc15" />
+            <rect x="512" y="88" width="16" height="32" rx="8" fill="#fef08a" />
+            <rect x="558" y="54" width="24" height="66" fill="#78350f" />
+            <path d="M556 54 Q570 24 584 54Z" fill="#ef4444" />
           </>
         )}
       </svg>

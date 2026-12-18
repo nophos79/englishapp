@@ -8,6 +8,32 @@ export interface AvatarItem {
   price: number;
 }
 
+export type ShopRarity = 'free' | 'common' | 'rare' | 'epic' | 'legendary';
+
+export function getShopRarity(price: number): {
+  id: ShopRarity;
+  label: string;
+  pillClass: string;
+} {
+  if (price <= 0) {
+    return { id: 'free', label: 'Gratis', pillClass: 'bg-emerald-100 text-emerald-800' };
+  }
+  if (price <= 350) {
+    return { id: 'common', label: 'Común', pillClass: 'bg-slate-100 text-slate-700' };
+  }
+  if (price <= 850) {
+    return { id: 'rare', label: 'Raro', pillClass: 'bg-sky-100 text-sky-800' };
+  }
+  if (price <= 2100) {
+    return { id: 'epic', label: 'Épico', pillClass: 'bg-purple-100 text-purple-800' };
+  }
+  return {
+    id: 'legendary',
+    label: 'Legendario',
+    pillClass: 'bg-amber-100 text-amber-900 ring-1 ring-amber-300',
+  };
+}
+
 export const AVATARS: readonly AvatarItem[] = [
   { id: 'owl', label: 'Búho', emoji: '🦉', bg: 'bg-indigo-100 text-indigo-800', price: 0 },
   { id: 'fox', label: 'Zorro', emoji: '🦊', bg: 'bg-orange-100 text-orange-800', price: 0 },
@@ -18,20 +44,30 @@ export const AVATARS: readonly AvatarItem[] = [
 ];
 
 export const UNLOCKABLE_AVATARS: readonly AvatarItem[] = [
-  { id: 'corgi', label: 'Corgi Británico', emoji: '🐶', bg: 'bg-sky-100 text-sky-800', price: 40 },
-  { id: 'explorer', label: 'Explorador', emoji: '🧭', bg: 'bg-teal-100 text-teal-800', price: 70 },
-  { id: 'penguin', label: 'Pingüino Polar', emoji: '🐧', bg: 'bg-cyan-100 text-cyan-800', price: 100 },
-  { id: 'koala', label: 'Koala Dormilón', emoji: '🐨', bg: 'bg-slate-200 text-slate-800', price: 130 },
-  { id: 'royal_guard', label: 'Guardia Real', emoji: '💂', bg: 'bg-rose-100 text-rose-800', price: 170 },
-  { id: 'shark', label: 'Tiburón Veloz', emoji: '🦈', bg: 'bg-blue-100 text-blue-800', price: 220 },
-  { id: 'dino', label: 'T-Rex Amigo', emoji: '🦖', bg: 'bg-lime-100 text-lime-800', price: 280 },
-  { id: 'ninja', label: 'Ninja Secreto', emoji: '🥷', bg: 'bg-zinc-200 text-zinc-900', price: 350 },
-  { id: 'wizard', label: 'Mago Sabio', emoji: '🧙', bg: 'bg-purple-100 text-purple-800', price: 420 },
-  { id: 'astronaut', label: 'Astronauta', emoji: '🚀', bg: 'bg-violet-100 text-violet-800', price: 500 },
-  { id: 'robot', label: 'Robot Genio', emoji: '🤖', bg: 'bg-cyan-100 text-cyan-900', price: 600 },
-  { id: 'dragon', label: 'Dragón Galés', emoji: '🐉', bg: 'bg-emerald-100 text-emerald-800', price: 700 },
-  { id: 'phoenix', label: 'Ave Fénix', emoji: '🔥', bg: 'bg-orange-100 text-orange-800', price: 800 },
-  { id: 'crown_king', label: 'Corona Real', emoji: '👑', bg: 'bg-amber-100 text-amber-900', price: 950 },
+  { id: 'corgi', label: 'Corgi Británico', emoji: '🐶', bg: 'bg-sky-100 text-sky-800', price: 120 },
+  { id: 'explorer', label: 'Explorador', emoji: '🧭', bg: 'bg-teal-100 text-teal-800', price: 160 },
+  { id: 'penguin', label: 'Pingüino Polar', emoji: '🐧', bg: 'bg-cyan-100 text-cyan-800', price: 200 },
+  { id: 'koala', label: 'Koala Dormilón', emoji: '🐨', bg: 'bg-slate-200 text-slate-800', price: 240 },
+  { id: 'cat_gamer', label: 'Gato Curioso', emoji: '🐱', bg: 'bg-orange-100 text-orange-800', price: 260 },
+  { id: 'royal_guard', label: 'Guardia Real', emoji: '💂', bg: 'bg-rose-100 text-rose-800', price: 320 },
+  { id: 'shark', label: 'Tiburón Veloz', emoji: '🦈', bg: 'bg-blue-100 text-blue-800', price: 380 },
+  { id: 'octopus', label: 'Pulpo Listo', emoji: '🐙', bg: 'bg-fuchsia-100 text-fuchsia-800', price: 440 },
+  { id: 'dino', label: 'T-Rex Amigo', emoji: '🦖', bg: 'bg-lime-100 text-lime-800', price: 500 },
+  { id: 'wolf', label: 'Lobo Ártico', emoji: '🐺', bg: 'bg-slate-200 text-slate-900', price: 560 },
+  { id: 'pirate', label: 'Capitán Pirata', emoji: '🏴‍☠️', bg: 'bg-stone-200 text-stone-900', price: 620 },
+  { id: 'ninja', label: 'Ninja Secreto', emoji: '🥷', bg: 'bg-zinc-200 text-zinc-900', price: 750 },
+  { id: 'wizard', label: 'Mago Sabio', emoji: '🧙', bg: 'bg-purple-100 text-purple-800', price: 900 },
+  { id: 'knight', label: 'Caballero Real', emoji: '🛡️', bg: 'bg-indigo-100 text-indigo-900', price: 1050 },
+  { id: 'superhero', label: 'Superhéroe', emoji: '🦸', bg: 'bg-sky-100 text-sky-900', price: 1200 },
+  { id: 'astronaut', label: 'Astronauta', emoji: '🚀', bg: 'bg-violet-100 text-violet-800', price: 1350 },
+  { id: 'robot', label: 'Robot Genio', emoji: '🤖', bg: 'bg-cyan-100 text-cyan-900', price: 1500 },
+  { id: 'alien', label: 'Visitante Espacial', emoji: '👽', bg: 'bg-emerald-100 text-emerald-900', price: 1650 },
+  { id: 'dragon', label: 'Dragón Galés', emoji: '🐉', bg: 'bg-emerald-100 text-emerald-800', price: 2000 },
+  { id: 'phoenix', label: 'Ave Fénix', emoji: '🔥', bg: 'bg-orange-100 text-orange-800', price: 2400 },
+  { id: 'pegasus', label: 'Pegaso Alado', emoji: '🪽', bg: 'bg-sky-100 text-sky-900', price: 2900 },
+  { id: 'galaxy_cat', label: 'Gato Estelar', emoji: '🌌', bg: 'bg-indigo-200 text-indigo-950', price: 3400 },
+  { id: 'crown_king', label: 'Corona Real', emoji: '👑', bg: 'bg-amber-100 text-amber-900', price: 3800 },
+  { id: 'english_trophy', label: 'Trofeo Dorado', emoji: '🏆', bg: 'bg-yellow-100 text-yellow-900', price: 4200 },
 ];
 
 export const ALL_AVATARS: readonly AvatarItem[] = [...AVATARS, ...UNLOCKABLE_AVATARS];
@@ -44,11 +80,15 @@ export type StudentThemeId =
   | 'sky'
   | 'london'
   | 'jungle'
+  | 'savannah'
   | 'ocean'
+  | 'candy'
   | 'dino'
+  | 'volcano'
   | 'castle'
   | 'aurora'
-  | 'galaxy';
+  | 'galaxy'
+  | 'royal_palace';
 
 export interface StudentThemeOption {
   id: StudentThemeId;
@@ -90,7 +130,7 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     id: 'london',
     label: 'Aventura en Londres',
     emoji: '🚌',
-    price: 90,
+    price: 280,
     isDark: false,
     tagline: 'Welcome to London · Big Ben & Red Bus!',
     bgClass: 'from-sky-100 via-rose-50/70 to-blue-100/80',
@@ -107,7 +147,7 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     id: 'jungle',
     label: 'Selva Exploradora',
     emoji: '🌴',
-    price: 160,
+    price: 450,
     isDark: false,
     tagline: 'Into the Jungle · Exploración tropical',
     bgClass: 'from-emerald-100 via-lime-50 to-teal-100/80',
@@ -121,10 +161,27 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     progressBarClass: 'from-lime-400 via-emerald-500 to-teal-500',
   },
   {
+    id: 'savannah',
+    label: 'Sabana Dorada',
+    emoji: '🦒',
+    price: 650,
+    isDark: false,
+    tagline: 'Golden Safari · Atardecer entre jirafas',
+    bgClass: 'from-amber-100 via-orange-50 to-yellow-100/80',
+    previewClass: 'from-amber-600 via-orange-500 to-yellow-400',
+    headerClass: 'border-amber-400/70 bg-gradient-to-r from-amber-800 via-orange-700 to-yellow-600 text-white',
+    headerTitleClass: 'text-white',
+    headerSubtitleClass: 'text-amber-100',
+    sectionHeadingClass: 'text-slate-900',
+    sectionLabelClass: 'text-amber-950',
+    cardAccentBorder: 'border-amber-300',
+    progressBarClass: 'from-yellow-400 via-amber-500 to-orange-600',
+  },
+  {
     id: 'ocean',
     label: 'Fondo Marino',
     emoji: '🐠',
-    price: 240,
+    price: 850,
     isDark: false,
     tagline: 'Deep Blue Sea · Submarino y corales',
     bgClass: 'from-cyan-100 via-sky-50 to-teal-100/90',
@@ -138,10 +195,27 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     progressBarClass: 'from-cyan-400 via-sky-500 to-teal-500',
   },
   {
+    id: 'candy',
+    label: 'Mundo Dulce',
+    emoji: '🍭',
+    price: 1100,
+    isDark: false,
+    tagline: 'Sweet Wonderland · Nubes de azúcar y color',
+    bgClass: 'from-pink-100 via-rose-50 to-fuchsia-100/80',
+    previewClass: 'from-pink-500 via-rose-400 to-amber-300',
+    headerClass: 'border-pink-400/70 bg-gradient-to-r from-pink-700 via-rose-600 to-fuchsia-600 text-white',
+    headerTitleClass: 'text-white',
+    headerSubtitleClass: 'text-pink-100',
+    sectionHeadingClass: 'text-slate-900',
+    sectionLabelClass: 'text-rose-900',
+    cardAccentBorder: 'border-pink-300',
+    progressBarClass: 'from-pink-500 via-rose-400 to-amber-400',
+  },
+  {
     id: 'dino',
     label: 'Parque Jurásico',
     emoji: '🦕',
-    price: 340,
+    price: 1350,
     isDark: false,
     tagline: 'Dino Valley · Aventura prehistórica',
     bgClass: 'from-amber-100 via-lime-50 to-orange-100/80',
@@ -155,10 +229,27 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     progressBarClass: 'from-lime-500 via-amber-500 to-orange-500',
   },
   {
+    id: 'volcano',
+    label: 'Isla Volcán',
+    emoji: '🌋',
+    price: 1700,
+    isDark: true,
+    tagline: 'Lava Island · Energía volcánica nocturna',
+    bgClass: 'from-stone-950 via-red-950 to-orange-950',
+    previewClass: 'from-stone-900 via-red-700 to-orange-500',
+    headerClass: 'border-orange-500/40 bg-gradient-to-r from-stone-950 via-red-900 to-orange-700 text-white',
+    headerTitleClass: 'text-white',
+    headerSubtitleClass: 'text-amber-200',
+    sectionHeadingClass: 'text-white',
+    sectionLabelClass: 'text-orange-200',
+    cardAccentBorder: 'border-orange-400',
+    progressBarClass: 'from-amber-400 via-orange-500 to-red-500',
+  },
+  {
     id: 'castle',
     label: 'Castillo Medieval',
     emoji: '🏰',
-    price: 460,
+    price: 2100,
     isDark: false,
     tagline: 'Royal Kingdom · Caballeros y dragones',
     bgClass: 'from-violet-100 via-amber-50/70 to-rose-100/70',
@@ -175,7 +266,7 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     id: 'aurora',
     label: 'Aurora Polar',
     emoji: '❄️',
-    price: 600,
+    price: 2600,
     isDark: true,
     tagline: 'Northern Lights · Noche ártica mágica',
     bgClass: 'from-slate-950 via-teal-950 to-emerald-950',
@@ -192,7 +283,7 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     id: 'galaxy',
     label: 'Galaxia Estelar',
     emoji: '🌌',
-    price: 750,
+    price: 3200,
     isDark: true,
     tagline: 'Space Mission · Ready for liftoff!',
     bgClass: 'from-slate-950 via-indigo-950 to-violet-950',
@@ -205,6 +296,23 @@ export const STUDENT_THEMES: readonly StudentThemeOption[] = [
     cardAccentBorder: 'border-violet-400',
     progressBarClass: 'from-cyan-400 via-violet-400 to-fuchsia-500',
   },
+  {
+    id: 'royal_palace',
+    label: 'Palacio Dorado',
+    emoji: '👑',
+    price: 4000,
+    isDark: false,
+    tagline: 'Grand Royal Palace · Edición Legendaria',
+    bgClass: 'from-amber-100 via-yellow-50 to-rose-100/80',
+    previewClass: 'from-amber-600 via-yellow-500 to-rose-600',
+    headerClass: 'border-yellow-400 bg-gradient-to-r from-amber-900 via-amber-700 to-rose-800 text-white',
+    headerTitleClass: 'text-white',
+    headerSubtitleClass: 'text-yellow-100',
+    sectionHeadingClass: 'text-slate-900',
+    sectionLabelClass: 'text-amber-950',
+    cardAccentBorder: 'border-amber-400',
+    progressBarClass: 'from-yellow-400 via-amber-500 to-rose-500',
+  },
 ];
 
 export function getStudentTheme(themeId: string | null | undefined): StudentThemeOption {
@@ -215,11 +323,15 @@ export type AvatarFrameId =
   | 'classic'
   | 'emerald'
   | 'union'
+  | 'sunset'
   | 'gold'
   | 'rainbow'
   | 'frost'
+  | 'lava'
   | 'neon'
-  | 'royal';
+  | 'diamond'
+  | 'royal'
+  | 'mythic';
 
 export interface AvatarFrameOption {
   id: AvatarFrameId;
@@ -243,7 +355,7 @@ export const AVATAR_FRAMES: readonly AvatarFrameOption[] = [
     id: 'emerald',
     label: 'Bosque Esmeralda',
     emoji: '💚',
-    price: 50,
+    price: 160,
     ringClass: 'bg-gradient-to-tr from-emerald-500 via-lime-400 to-teal-500 p-[3px] shadow-xs',
     description: 'Marco verde brillante.',
   },
@@ -251,15 +363,23 @@ export const AVATAR_FRAMES: readonly AvatarFrameOption[] = [
     id: 'union',
     label: 'Estrella Británica',
     emoji: '🇬🇧',
-    price: 110,
+    price: 300,
     ringClass: 'bg-gradient-to-tr from-blue-700 via-white to-rose-600 p-[3px] shadow-sm',
     description: 'Colores de Londres.',
+  },
+  {
+    id: 'sunset',
+    label: 'Atardecer Dorado',
+    emoji: '🌅',
+    price: 460,
+    ringClass: 'bg-gradient-to-tr from-orange-500 via-amber-400 to-pink-500 p-[3px] shadow-sm',
+    description: 'Degradado cálido de verano.',
   },
   {
     id: 'gold',
     label: 'Oro Campeón',
     emoji: '🥇',
-    price: 180,
+    price: 650,
     ringClass: 'bg-gradient-to-tr from-amber-500 via-yellow-300 to-orange-500 p-[3px] shadow-sm',
     description: 'Brillo dorado de campeón.',
   },
@@ -267,7 +387,7 @@ export const AVATAR_FRAMES: readonly AvatarFrameOption[] = [
     id: 'rainbow',
     label: 'Arcoíris',
     emoji: '🌈',
-    price: 260,
+    price: 900,
     ringClass: 'bg-gradient-to-tr from-rose-500 via-amber-400 via-emerald-400 to-sky-500 p-[3px] shadow-sm',
     description: 'Todos los colores juntos.',
   },
@@ -275,25 +395,49 @@ export const AVATAR_FRAMES: readonly AvatarFrameOption[] = [
     id: 'frost',
     label: 'Hielo Ártico',
     emoji: '❄️',
-    price: 360,
+    price: 1200,
     ringClass: 'bg-gradient-to-tr from-cyan-400 via-sky-200 to-blue-600 p-[3px] shadow-sm',
     description: 'Cristal polar luminoso.',
+  },
+  {
+    id: 'lava',
+    label: 'Fuego Volcánico',
+    emoji: '🔥',
+    price: 1550,
+    ringClass: 'bg-gradient-to-tr from-red-600 via-orange-500 to-yellow-400 p-[3.5px] shadow-md',
+    description: 'Marco ardiente de energía.',
   },
   {
     id: 'neon',
     label: 'Neón Galáctico',
     emoji: '⚡',
-    price: 480,
+    price: 1950,
     ringClass: 'bg-gradient-to-tr from-fuchsia-500 via-violet-500 to-cyan-400 p-[3.5px] shadow-md',
     description: 'Energía espacial vibrante.',
+  },
+  {
+    id: 'diamond',
+    label: 'Diamante Puro',
+    emoji: '💎',
+    price: 2500,
+    ringClass: 'bg-gradient-to-tr from-cyan-300 via-white to-sky-500 p-[3.5px] shadow-md ring-2 ring-cyan-200',
+    description: 'Brillo cristalino legendario.',
   },
   {
     id: 'royal',
     label: 'Corona Real',
     emoji: '👑',
-    price: 650,
+    price: 3100,
     ringClass: 'bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 p-[3.5px] shadow-md',
     description: 'Marco legendario con corona.',
+  },
+  {
+    id: 'mythic',
+    label: 'Aura Mítica',
+    emoji: '✨',
+    price: 3900,
+    ringClass: 'bg-gradient-to-tr from-yellow-300 via-fuchsia-500 to-indigo-600 p-[4px] shadow-lg ring-2 ring-amber-300',
+    description: 'El marco más exclusivo de toda la tienda.',
   },
 ];
 
@@ -314,71 +458,113 @@ export const STUDENT_TITLES: readonly StudentTitleOption[] = [
     id: 'word_scout',
     label: 'Word Scout',
     emoji: '🔎',
-    price: 45,
+    price: 150,
     badgeClass: 'bg-sky-100 text-sky-900 border-sky-300',
   },
   {
     id: 'tea_lover',
     label: 'Tea Time Fan',
     emoji: '🫖',
-    price: 80,
+    price: 240,
     badgeClass: 'bg-rose-100 text-rose-900 border-rose-300',
+  },
+  {
+    id: 'story_lover',
+    label: 'Story Explorer',
+    emoji: '📚',
+    price: 340,
+    badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
   },
   {
     id: 'listening_pro',
     label: 'Listening Ninja',
     emoji: '🎧',
-    price: 120,
+    price: 460,
     badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300',
   },
   {
     id: 'reading_star',
     label: 'Reading Star',
     emoji: '📖',
-    price: 160,
+    price: 580,
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+  },
+  {
+    id: 'pronunciation_ace',
+    label: 'Speaking Ace',
+    emoji: '🗣️',
+    price: 720,
+    badgeClass: 'bg-cyan-100 text-cyan-900 border-cyan-300',
   },
   {
     id: 'grammar_ninja',
     label: 'Grammar Wizard',
     emoji: '🪄',
-    price: 220,
+    price: 900,
     badgeClass: 'bg-purple-100 text-purple-900 border-purple-300',
   },
   {
     id: 'verb_master',
     label: 'Verb Master',
     emoji: '⚡',
-    price: 300,
+    price: 1100,
     badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
   },
   {
     id: 'london_legend',
     label: 'London Legend',
     emoji: '🇬🇧',
-    price: 400,
+    price: 1350,
     badgeClass: 'bg-blue-100 text-blue-900 border-blue-300',
+  },
+  {
+    id: 'exam_hero',
+    label: 'Exam Champion',
+    emoji: '🏅',
+    price: 1600,
+    badgeClass: 'bg-orange-100 text-orange-900 border-orange-300',
   },
   {
     id: 'star_captain',
     label: 'Star Captain',
     emoji: '🚀',
-    price: 520,
+    price: 1900,
     badgeClass: 'bg-violet-100 text-violet-900 border-violet-300',
+  },
+  {
+    id: 'time_traveler',
+    label: 'Time Traveler',
+    emoji: '⏳',
+    price: 2300,
+    badgeClass: 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300',
   },
   {
     id: 'royal_scholar',
     label: 'Oxford Scholar',
     emoji: '🎓',
-    price: 680,
+    price: 2700,
     badgeClass: 'bg-teal-100 text-teal-900 border-teal-300',
+  },
+  {
+    id: 'dragon_tamer',
+    label: 'Dragon Tamer',
+    emoji: '🐉',
+    price: 3200,
+    badgeClass: 'bg-lime-100 text-lime-900 border-lime-400',
   },
   {
     id: 'english_champion',
     label: 'English Champion',
     emoji: '🏆',
-    price: 880,
+    price: 3700,
     badgeClass: 'bg-amber-100 text-amber-950 border-amber-400',
+  },
+  {
+    id: 'grand_master',
+    label: 'Grand Master of English',
+    emoji: '👑',
+    price: 4500,
+    badgeClass: 'bg-yellow-100 text-amber-950 border-amber-500',
   },
 ];
 
